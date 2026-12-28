@@ -20,7 +20,8 @@ const sameWeek = (a: BShift[], b: BShift[]) => JSON.stringify(a) === JSON.string
 const QUIET = 'min-h-11 px-2 text-ui font-semibold underline underline-offset-2 aria-disabled:cursor-default aria-disabled:no-underline aria-disabled:opacity-50 print:hidden';
 const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', off: 'Day off', gap: 'Gap', open: 'Open shift' };
 
-type Draft = { id: string | null; day: number; start: string; end: string; staff: string };
+// A new shift can go on several days at once; an existing one is always on one
+type Draft = { id: string | null; days: number[]; start: string; end: string; staff: string };
 
 export default function RotaBuilder() {
   const [state, setState] = useState<Saved>(load);
@@ -75,8 +76,8 @@ export default function RotaBuilder() {
   const nameOf = (id: string | null) => staff.find((p) => p.id === id)?.name ?? 'Open shift';
 
   const openShift = (d: Draft) => { setDraft(d); setError(''); shiftDialog.current?.showModal(); };
-  const addAt = (day: number, who: string) => openShift({ id: null, day, start: '09:00', end: '17:00', staff: who });
-  const edit = (s: BShift) => openShift({ id: s.id, day: s.day, start: clock(s.start), end: clock(s.end), staff: s.staff ?? '' });
+  const addAt = (day: number, who: string) => openShift({ id: null, days: [day], start: '09:00', end: '17:00', staff: who });
+  const edit = (s: BShift) => openShift({ id: s.id, days: [s.day], start: clock(s.start), end: clock(s.end), staff: s.staff ?? '' });
 
   const saveDraft = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +85,9 @@ export default function RotaBuilder() {
     const start = fromTime(draft.start);
     const end = fromTime(draft.end);
     if (!draft.start || !draft.end || end <= start) return setError('The shift must end after it starts. Overnight shifts aren\'t supported in this demo.');
-    const shift: BShift = { id: draft.id ?? newId(), day: draft.day, start, end, staff: draft.staff || null };
-    updateWeek({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? shift : s)) : [...shifts, shift] }, draft.id ? 'Shift updated.' : 'Shift added.');
+    if (!draft.days.length) return setError('Pick at least one day.');
+    const made: BShift[] = draft.days.map((day) => ({ id: draft.id ?? newId(), day, start, end, staff: draft.staff || null }));
+    updateWeek({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? made[0] : s)) : [...shifts, ...made] }, draft.id ? 'Shift updated.' : made.length > 1 ? `${made.length} shifts added.` : 'Shift added.');
     shiftDialog.current?.close();
   };
   const remove = () => {
@@ -325,19 +327,33 @@ export default function RotaBuilder() {
                 <option value="">Open shift (anyone can take it)</option>
               </select>
             </div>
+            {!draft.id ? (
+              <fieldset>
+                <legend className="mb-1.5 font-semibold">Days</legend>
+                <div className="grid grid-cols-7 gap-1">
+                  {DAY_NAMES.map((d, i) => (
+                    <label key={d} className="flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl border border-line-strong bg-paper font-mono text-xs uppercase has-checked:border-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-honey">
+                      <input type="checkbox" checked={draft.days.includes(i)} onChange={(e) => { setError(''); setDraft({ ...draft, days: e.target.checked ? [...draft.days, i].sort() : draft.days.filter((x) => x !== i) }); }} className="sr-only" />
+                      {d}<span className="tabular-nums">{dateOf(week, i).getDate()}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : (
             <div className="grid gap-1.5">
               <label htmlFor="sd-day" className="font-semibold">Day</label>
-              <select id="sd-day" value={draft.day} onChange={(e) => setDraft({ ...draft, day: Number(e.target.value) })} className="min-h-11 rounded-xl border border-line-strong bg-paper px-3">
+              <select id="sd-day" value={draft.days[0]} onChange={(e) => setDraft({ ...draft, days: [Number(e.target.value)] })} className="min-h-11 rounded-xl border border-line-strong bg-paper px-3">
                 {DAY_NAMES.map((d, i) => <option key={d} value={i}>{d} {dateOf(week, i).getDate()}</option>)}
               </select>
             </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5"><label htmlFor="sd-start" className="font-semibold">Start</label><input id="sd-start" type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
               <div className="grid gap-1.5"><label htmlFor="sd-end" className="font-semibold">End</label><input id="sd-end" type="time" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
             </div>
             {error && <p role="alert" className="text-sm font-semibold text-coral">{error}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
-              <button className="btn btn-primary min-h-11 px-5 text-ui">Save</button>
+              <button className="btn btn-primary min-h-11 px-5 text-ui">{draft.days.length > 1 ? `Add ${draft.days.length} shifts` : 'Save'}</button>
               <button type="button" onClick={() => shiftDialog.current?.close()} className="btn btn-secondary min-h-11 px-5 text-ui">Cancel</button>
               {draft.id && <button type="button" onClick={remove} className="ml-auto min-h-11 px-3 text-ui font-semibold text-coral underline underline-offset-2">Delete</button>}
             </div>
