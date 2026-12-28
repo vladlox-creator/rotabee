@@ -66,16 +66,17 @@ export function checkRota(shifts: BShift[], staff: Staff[]): Warning[] {
     const mine = shifts.filter((s) => s.staff === p.id).sort(byTime);
     const total = hoursFor(shifts, p.id);
     if (total > p.contract) out.push({ kind: 'over', text: `${p.name} is on ${total}h, over a ${p.contract}h contract`, shifts: mine.map((s) => s.id) });
-    mine.forEach((s, i) => {
-      const next = mine[i + 1];
-      if (!next) return;
-      if (next.day === s.day && next.start < s.end) {
-        out.push({ kind: 'clash', text: `${p.name} is booked twice: ${label(s)} and ${clock(next.start)}–${clock(next.end)}`, shifts: [s.id, next.id] });
-      } else if (next.day !== s.day) {
-        const rest = (next.day - s.day) * 24 + next.start - s.end;
-        if (rest < MIN_REST) out.push({ kind: 'rest', text: `${p.name} has ${rest}h rest between ${label(s)} and ${label(next)}`, shifts: [s.id, next.id] });
+    // Each shift is compared with the one that finished last before it, so a long shift can't hide a later overlap
+    let last: BShift | undefined;
+    for (const s of mine) {
+      if (last?.day === s.day && s.start < last.end) {
+        out.push({ kind: 'clash', text: `${p.name} is booked twice: ${label(last)} and ${clock(s.start)}–${clock(s.end)}`, shifts: [last.id, s.id] });
+      } else if (last && last.day !== s.day) {
+        const rest = (s.day - last.day) * 24 + s.start - last.end;
+        if (rest < MIN_REST) out.push({ kind: 'rest', text: `${p.name} has ${rest}h rest between ${label(last)} and ${label(s)}`, shifts: [last.id, s.id] });
       }
-    });
+      if (!last || last.day !== s.day || s.end > last.end) last = s;
+    }
   }
   DAY_NAMES.forEach((name, d) => gapsOn(shifts, d).forEach(([from, to]) => {
     out.push({ kind: 'gap', text: `${name} ${clock(from)}–${clock(to)} has nobody on`, shifts: [] });

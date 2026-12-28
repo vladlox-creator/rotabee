@@ -20,6 +20,8 @@ test('warnings: overtime, short rest, double booking, open', () => {
   assert.deepEqual(kinds([shift(0, 16, 20), shift(1, 7, 11)]), []); // exactly 11h is fine
   assert.deepEqual(kinds([shift(0, 8, 12), shift(0, 11, 13)]), ['clash']);
   assert.deepEqual(kinds([shift(0, 8, 10), shift(0, 14, 16)]), []); // split shift, same day
+  assert.deepEqual(kinds([shift(0, 7, 20), shift(0, 8, 10), shift(0, 12, 14)]), ['over', 'clash', 'clash']); // a long shift overlapping two others
+  assert.deepEqual(kinds([shift(0, 15, 22), shift(0, 16, 17), shift(1, 7, 8)]), ['clash', 'rest']); // rest counts from the latest finish
   assert.deepEqual(kinds([shift(3, 8, 12, null)]), ['open']);
 });
 
