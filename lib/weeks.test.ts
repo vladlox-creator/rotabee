@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTER_SHIFTS, STARTER_STAFF, checkRota, toCsv, type BShift, type Staff } from './builder.ts';
-import { copyShifts, dateOf, freshStart, lastPlanned, mondayOf, moveWeek, readSaved, weekLabel } from './weeks.ts';
+import { copyShifts, dateOf, freshStart, lastPlanned, mondayOf, moveWeek, openLeavers, readSaved, weekLabel } from './weeks.ts';
 
 const WEEK = '2026-12-28';
 const P: Staff[] = [{ id: 'a', name: 'Ana', role: 'Bar', rate: 10, contract: 40 }];
@@ -28,6 +28,13 @@ test('a copied week has new ids, and shifts of people who left are open', () => 
   const copy = copyShifts([shift(0, 8, 12), shift(1, 8, 12, 'gone')], P);
   assert.deepEqual(copy.map((s) => s.staff), ['a', null]);
   assert.ok(copy.every((s, i) => s.id !== `${i}-8`));
+});
+
+test('removing someone opens their shifts in every week', () => {
+  const weeks = { [WEEK]: { shifts: [shift(0, 8, 12), shift(1, 8, 12, 'gone')], published: [shift(1, 8, 12, 'gone')] } };
+  const after = openLeavers(weeks, P)[WEEK];
+  assert.deepEqual(after.shifts.map((s) => s.staff), ['a', null]);
+  assert.deepEqual(after.published.map((s) => s.staff), [null]);
 });
 
 test('short rest is caught between Sunday and the next Monday', () => {

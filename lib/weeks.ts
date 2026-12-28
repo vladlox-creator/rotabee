@@ -28,12 +28,18 @@ export const lastPlanned = (weeks: Record<string, Week>, week: string) =>
 export const copyShifts = (shifts: BShift[], staff: Staff[]): BShift[] =>
   shifts.map((s) => ({ ...s, id: newId(), staff: staff.some((p) => p.id === s.staff) ? s.staff : null }));
 
+// After the team changes, shifts of anyone who left become open, in every week
+export const openLeavers = (weeks: Record<string, Week>, staff: Staff[]): Record<string, Week> => {
+  const open = (list: BShift[]) => list.map((s) => (staff.some((p) => p.id === s.staff) ? s : { ...s, staff: null }));
+  return Object.fromEntries(Object.entries(weeks).map(([k, w]) => [k, { shifts: open(w.shifts), published: open(w.published) }]));
+};
+
 export const freshStart = (week: string): Saved => ({
   staff: STARTER_STAFF, weeks: { [week]: { shifts: STARTER_SHIFTS, published: STARTER_SHIFTS } }, business: '',
 });
 
 const isShift = (s: BShift) => typeof s?.id === 'string' && s.day >= 0 && s.day <= 6 && s.start >= 0 && s.end > s.start && (s.staff === null || typeof s.staff === 'string');
-const isStaff = (p: Staff) => typeof p?.id === 'string' && typeof p.name === 'string' && typeof p.role === 'string' && Number.isFinite(p.rate) && Number.isFinite(p.contract);
+const isStaff = (p: Staff) => typeof p?.id === 'string' && typeof p.name === 'string' && typeof p.role === 'string' && Number.isFinite(p.rate) && Number.isFinite(p.contract) && (p.off === undefined || Array.isArray(p.off));
 const isWeek = (w: Week) => Array.isArray(w?.shifts) && w.shifts.every(isShift) && Array.isArray(w.published) && w.published.every(isShift);
 
 // Saved data can be damaged or from an older version, and one bad value must not break the page on every visit

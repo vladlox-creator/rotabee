@@ -4,10 +4,10 @@ export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const OPENING: [number, number] = [7, 20]; // the example café's hours, every day
 export const MIN_REST = 11; // hours between one day's finish and the next day's start
 
-export type Staff = { id: string; name: string; role: string; rate: number; contract: number };
+export type Staff = { id: string; name: string; role: string; rate: number; contract: number; off?: number[] }; // off: days they never work, 0 = Monday
 // staff null = an open shift, waiting for someone to take it. Times are decimal hours (7.5 = 07:30).
 export type BShift = { id: string; day: number; start: number; end: number; staff: string | null };
-export type Warning = { kind: 'over' | 'rest' | 'clash' | 'gap' | 'open'; text: string; shifts: string[] };
+export type Warning = { kind: 'over' | 'rest' | 'clash' | 'off' | 'gap' | 'open'; text: string; shifts: string[] };
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 export const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
@@ -72,6 +72,7 @@ export function checkRota(shifts: BShift[], staff: Staff[], lastWeek: BShift[] =
     const mine = shifts.filter((s) => s.staff === p.id).sort(byTime);
     const total = hoursFor(shifts, p.id);
     if (total > p.contract) out.push({ kind: 'over', text: `${p.name} is on ${total}h, over a ${p.contract}h contract`, shifts: mine.map((s) => s.id) });
+    for (const s of mine.filter((x) => p.off?.includes(x.day))) out.push({ kind: 'off', text: `${p.name} has ${DAY_NAMES[s.day]} off, but is on ${clock(s.start)}–${clock(s.end)}`, shifts: [s.id] });
     // Each shift is compared with the one that finished last before it, so a long shift can't hide a later overlap
     const sunday = lastWeek.filter((s) => s.staff === p.id && s.day === 6).sort((a, b) => b.end - a.end)[0];
     let last: BShift | undefined = sunday && { ...sunday, day: -1 };

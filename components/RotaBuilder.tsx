@@ -2,8 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { DAY_NAMES, EXAMPLE_PASTE, OPENING, checkRota, clock, dayCost, hoursFor, isBusy, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed } from '@/lib/builder';
+import TeamDialog from './TeamDialog';
 import { money } from '@/lib/money';
-import { EMPTY_WEEK, copyShifts, dateOf, freshStart, lastPlanned, mondayOf, moveWeek, readSaved, weekLabel, type Saved, type Week } from '@/lib/weeks';
+import { EMPTY_WEEK, copyShifts, dateOf, freshStart, lastPlanned, mondayOf, moveWeek, openLeavers, readSaved, weekLabel, type Saved, type Week } from '@/lib/weeks';
 
 // ponytail: saved in this browser only. A real product needs accounts and a database behind this.
 const KEY = 'rotabee-try';
@@ -15,7 +16,7 @@ const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s));
 
 const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); return h + (m || 0) / 60; };
 const sameWeek = (a: BShift[], b: BShift[]) => JSON.stringify(a) === JSON.stringify(b);
-const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', gap: 'Gap', open: 'Open shift' };
+const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', off: 'Day off', gap: 'Gap', open: 'Open shift' };
 
 type Draft = { id: string | null; day: number; start: string; end: string; staff: string };
 
@@ -41,6 +42,8 @@ export default function RotaBuilder() {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const shiftDialog = useRef<HTMLDialogElement>(null);
   const pasteDialog = useRef<HTMLDialogElement>(null);
+  const teamDialog = useRef<HTMLDialogElement>(null);
+  const [teamOpens, setTeamOpens] = useState(0); // a new number gives the form a fresh copy of the team
 
   const update = (next: Partial<Saved>, message = '') => {
     const merged = { ...state, business, ...next };
@@ -65,7 +68,7 @@ export default function RotaBuilder() {
   };
 
   const warnings = checkRota(shifts, staff, lastWeek);
-  const flagged = new Set(warnings.filter((w) => w.kind === 'rest' || w.kind === 'clash').flatMap((w) => w.shifts));
+  const flagged = new Set(warnings.filter((w) => w.kind === 'rest' || w.kind === 'clash' || w.kind === 'off').flatMap((w) => w.shifts));
   const unpublished = !sameWeek(shifts, published);
   const nameOf = (id: string | null) => staff.find((p) => p.id === id)?.name ?? 'Open shift';
 
@@ -140,6 +143,7 @@ export default function RotaBuilder() {
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap print:hidden">
           <button type="button" onClick={publish} disabled={!unpublished} className={`btn btn-primary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! ${shifts.length ? 'disabled:bg-leaf-soft! disabled:text-leaf-ink! disabled:opacity-100' : ''}`}>{unpublished || !shifts.length ? 'Publish week' : '✓ Published'}</button>
+          <button type="button" onClick={() => { setTeamOpens(teamOpens + 1); teamDialog.current?.showModal(); }} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Edit team</button>
           <button type="button" onClick={openPaste} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Paste a spreadsheet</button>
           <button type="button" onClick={download} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Download CSV</button>
           <button type="button" onClick={undo} disabled={!history.length} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:opacity-50">Undo</button>
@@ -182,7 +186,7 @@ export default function RotaBuilder() {
                         {clock(s.start)}–{clock(s.end)}
                       </button>
                     ))}
-                    <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${DAY_NAMES[day]}`} className="min-h-11 rounded-lg border border-dashed border-line-strong text-muted">+ Add</button>
+                    <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${DAY_NAMES[day]}`} className="min-h-11 rounded-lg border border-dashed border-line-strong text-muted">+ Add{p?.off?.includes(day) ? ' (day off)' : ''}</button>
                   </div>
                 </li>
               ))}
@@ -210,7 +214,7 @@ export default function RotaBuilder() {
                       {p && <span className={`font-mono text-xs tabular-nums ${hoursFor(shifts, p.id) > p.contract ? 'font-semibold text-coral' : 'text-muted'}`}>{hoursFor(shifts, p.id)}/{p.contract}h</span>}
                     </th>
                     {DAY_NAMES.map((d, day) => (
-                      <td key={d} className="p-1 align-top" onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={() => drop(day, id)}>
+                      <td key={d} className={`p-1 align-top ${p?.off?.includes(day) ? 'bg-sunken' : ''}`} onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={() => drop(day, id)}>
                         <div className="flex min-h-14 flex-col gap-1">
                           {shifts.filter((s) => s.day === day && (s.staff ?? '') === id).map((s) => (
                             <button
@@ -226,7 +230,7 @@ export default function RotaBuilder() {
                               {short(s.start)}–{short(s.end)}
                             </button>
                           ))}
-                          <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${d}`} className="min-h-8 flex-1 rounded-lg text-muted hover:bg-sunken print:hidden">+</button>
+                          <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${d}${p?.off?.includes(day) ? ', their day off' : ''}`} className="min-h-8 flex-1 rounded-lg text-muted hover:bg-sunken print:hidden">{p?.off?.includes(day) ? 'Off' : '+'}</button>
                         </div>
                       </td>
                     ))}
@@ -329,6 +333,10 @@ export default function RotaBuilder() {
             </div>
           </form>
         )}
+      </dialog>
+
+      <dialog ref={teamDialog} aria-labelledby="tm-title" className="m-auto max-h-[90dvh] w-[min(94vw,720px)] rounded-3xl border border-line bg-surface p-4 text-ink backdrop:bg-black/50 sm:p-6">
+        {teamOpens > 0 && <TeamDialog key={teamOpens} dialog={teamDialog} staff={staff} onSave={(next) => update({ staff: next, weeks: openLeavers(weeks, next) }, 'Team saved.')} />}
       </dialog>
 
       <dialog ref={pasteDialog} aria-labelledby="pd-title" className="m-auto w-[min(92vw,620px)] rounded-3xl border border-line bg-surface p-6 text-ink backdrop:bg-black/50">

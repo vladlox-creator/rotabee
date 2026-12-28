@@ -31,6 +31,12 @@ test('warnings: overtime, short rest, double booking, open', () => {
   assert.deepEqual(kinds([shift(3, 8, 12, null)]), ['open']);
 });
 
+test('a shift on a day off is a warning', () => {
+  const team = [{ ...P[0], off: [6] }];
+  const off = (s: BShift[]) => checkRota(s, team).filter((w) => w.kind === 'off').map((w) => w.text);
+  assert.deepEqual(off([shift(6, 8, 12), shift(5, 8, 12)]), ['Ana has Sun off, but is on 08:00–12:00']);
+});
+
 test('nobody can take an open shift while they are working', () => {
   const mine = [shift(0, 8, 12)];
   assert.equal(isBusy(mine, 'a', shift(0, 11, 15, null)), true);
