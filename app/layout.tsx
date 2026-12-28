@@ -33,10 +33,10 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-strong focus:px-4 focus:py-2 focus:text-on-strong">
           Skip to content
         </a>
-        <p className="bg-strong px-4 py-2 text-center text-sm text-on-strong/80 print:hidden">
+        <aside aria-label="About this demo" className="bg-strong px-4 py-2 text-center text-sm text-on-strong/80 print:hidden">
           Demo project, <a className="font-semibold text-honey underline-offset-2 hover:underline" href={SITE.code}>code on GitHub</a>. Rotabee is fictional.
           {LOCAL_MODE && <> · <Link href="/inbox" className="font-semibold text-honey underline-offset-2 hover:underline">Local inbox</Link></>}
-        </p>
+        </aside>
 
         {/* A floating dock: the logo, one menu organised by what people came to do, and the main action */}
         <header className="relative z-30 px-3 pt-3 lg:sticky lg:top-0 print:hidden">
