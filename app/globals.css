@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/* Rotabee: a rota sheet come to life. Soft oat paper, honey for Ana's shifts, leaf for Sam's,
+   coral only for problems. Dark mode is a warm charcoal version, chosen by data-theme on <html>
+   (see lib/theme.ts). Printing always uses the light palette: paper is white. */
+@theme {
+  /* The 15px interface size used across buttons and lists */
+  --text-ui: 0.9375rem;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-strong: var(--strong);
+  --color-on-strong: var(--on-strong);
+  --color-honey: var(--honey);
+  --color-honey-hover: var(--honey-hover);
+  --color-on-honey: #241a00;
+  --color-honey-soft: var(--honey-soft);
+  --color-honey-ink: var(--honey-ink);
+  --color-leaf: var(--leaf);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-leaf-ink: var(--leaf-ink);
+  --color-coral: var(--coral);
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+
+  --shadow-card: 0 1px 2px var(--shadow-a), 0 10px 30px -14px var(--shadow-b);
+}
+
+:root {
+  color-scheme: light;
+  --paper: #f1efe8;
+  --surface: #faf9f5;
+  --sunken: #ebe8df;
+  --ink: #1c221f;
+  --muted: #444b45; /* ~8:1 on paper: secondary text has to stay easy to read, not just pass */
+  --line: #dcd7c9;
+  --line-strong: #cbc6b8;
+  --strong: #26312c;
+  --on-strong: #f3efe4;
+  --honey: #f2bd3c;
+  --honey-hover: #f6ca5e;
+  --honey-soft: #f9ecc8;
+  --honey-ink: #8a6200;
+  --leaf: #3d8a60;
+  --leaf-soft: #dcebdd;
+  --leaf-ink: #2c6a48;
+  --coral: #a8432e; /* 5:1 on paper, so warnings stay readable */
+  --shadow-a: rgb(35 42 38 / 0.05);
+  --shadow-b: rgb(35 42 38 / 0.16);
+  --grid: rgb(35 42 38 / 0.045);
+}
+
+@media not print {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --paper: #1a1d1b;
+    --surface: #222623;
+    --sunken: #1d201e;
+    --ink: #e9e5da;
+    --muted: #a9ada2;
+    --line: #313631;
+    --line-strong: #444a44;
+    --strong: #2b322e;
+    --on-strong: #ece8dc;
+    --honey: #e8b545;
+    --honey-hover: #f0c461;
+    --honey-soft: #3a3120;
+    --honey-ink: #ecc56c;
+    --leaf: #5fae84;
+    --leaf-soft: #23352a;
+    --leaf-ink: #8fd1ab;
+    --coral: #e58a73;
+    --shadow-a: rgb(0 0 0 / 0.25);
+    --shadow-b: rgb(0 0 0 / 0.45);
+    --grid: rgb(233 229 218 / 0.035);
+  }
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* Plus Jakarta is thin at 400 on a light background, so body text sits a touch heavier */
+body { background: var(--paper); color: var(--ink); font-weight: 450; }
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+:focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; border-radius: 6px; }
+::selection { background: var(--honey-soft); }
+/* Tailwind leaves buttons on the arrow cursor; the hand shows what can be clicked */
+button:not(:disabled), select { cursor: pointer; }
+
+/* Faint rota-sheet grid behind the hero */
+.sheet-grid {
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Highlighter stroke behind key words. Cream text on honey doesn't read in dark mode,
+   so there the words turn honey and the stroke becomes a thin underline */
+.mark { background: linear-gradient(transparent 62%, var(--honey) 62% 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media not print {
+  :root[data-theme='dark'] .mark { color: var(--honey); background: linear-gradient(transparent 88%, var(--honey) 88% 96%, transparent 96%); }
+}
+
+/* Small label above headings: a honey dot and quiet caps */
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--honey-ink); }
+.eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: var(--honey); }
+.eyebrow-dark { color: var(--honey); } /* on bg-strong panels */
+
+/* The theme switch's icon and name are picked here, not in React, so they can't mismatch on hydration.
+   Without JavaScript there's no data-theme and the switch can't work, so it hides. */
+:root[data-theme='dark'] .if-light, :root[data-theme='light'] .if-dark, :root:not([data-theme]) .theme-toggle { display: none; }
+/* The crossfade when the switch is clicked (ThemeToggle.tsx) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 350ms; animation-timing-function: ease-in-out; }
+
+/* Buttons: one primary, one secondary. In a layer so that spacing utilities on a button still apply. */
+@layer components {
+.press { transition-property: transform, background-color, box-shadow, border-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+.press:active { filter: brightness(0.94); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 22px; border-radius: 999px; font-weight: 700; transition-property: transform, background-color, box-shadow, border-color; transition-duration: 150ms; transition-timing-function: ease-out; }
+.btn:active { filter: brightness(0.94); }
+/* Primary actions are ink everywhere (header included); honey is kept for highlights, not buttons */
+.btn-primary { background: var(--ink); color: var(--paper); box-shadow: 0 6px 16px -10px var(--shadow-b); }
+.btn-primary:hover { opacity: 0.88; }
+.btn-secondary { border: 1.5px solid var(--line-strong); background: var(--surface); color: var(--ink); }
+.btn-secondary:hover { border-color: var(--muted); }
+.btn:disabled { opacity: 0.6; }
+}
+
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+/* The plus is drawn, not typed: a text "+" sits off-centre, by a different amount in every font */
+.faq-plus { position: relative; flex: none; width: 2rem; height: 2rem; border-radius: 999px; background: var(--sunken); transition: transform 200ms ease-out; }
+.faq-plus::before, .faq-plus::after { content: ""; position: absolute; top: 50%; left: 50%; width: 12px; height: 2px; margin: -1px 0 0 -6px; border-radius: 2px; background: currentColor; }
+.faq-plus::after { transform: rotate(90deg); }
+details[open] .faq-plus { transform: rotate(45deg); }
+/* Answers slide open where the browser can do it, and simply appear where it can't */
+:root { interpolate-size: allow-keywords; }
+.faq details::details-content { block-size: 0; overflow: clip; transition: block-size 220ms ease-out, content-visibility 220ms allow-discrete; }
+.faq details[open]::details-content { block-size: auto; }
+.faq summary:focus-visible { outline-offset: 4px; }
+
+/* Motion: the hero arrives once, and the rest rises into place as you scroll. No script involved. */
+/* Fades only: moving text snaps by a pixel when the motion ends */
+@keyframes rise { from { opacity: 0; } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes menu-in { from { opacity: 0; } }
+.rise { animation: rise 500ms ease both; }
+.rise-1 { animation-delay: 70ms; }
+.rise-2 { animation-delay: 140ms; }
+.rise-3 { animation-delay: 210ms; }
+.mark { background-repeat: no-repeat; }
+.menu-in { animation: menu-in 180ms ease-out; }
+.bar-grow { transform-origin: left; }
+.btn-arrow { transition: transform 200ms ease-out; }
+.btn:hover .btn-arrow { transform: translateX(3px); }
+@supports (animation-timeline: view()) {
+  .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+  .bar-grow { animation: bar-grow linear both; animation-timeline: view(); animation-range: entry 10% entry 60%; }
+}
+
+@media print {
+  .reveal, .rise { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .rise, .reveal, .bar-grow, .mark, .menu-in { animation: none; }
+}

@@ -1,0 +1,337 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, length, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
+import { money } from '@/lib/money';
+
+// ponytail: saved in this browser only. A real product needs accounts and a database behind this.
+const KEY = 'rotabee-try';
+type Saved = { staff: Staff[]; shifts: BShift[]; published: BShift[]; business: string };
+
+const load = (): Saved => {
+  const fresh = { staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS, business: '' };
+  try {
+    return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+  } catch {
+    return fresh;
+  }
+};
+const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked: the page still works until reload */ } };
+
+const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); return h + (m || 0) / 60; };
+const sameWeek = (a: BShift[], b: BShift[]) => JSON.stringify(a) === JSON.stringify(b);
+const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', gap: 'Gap', open: 'Open shift' };
+
+type Draft = { id: string | null; day: number; start: string; end: string; staff: string };
+
+export default function RotaBuilder() {
+  const [state, setState] = useState<Saved>(load);
+  const [history, setHistory] = useState<Saved[]>([]); // ponytail: the last 20 changes, this visit only
+  const { staff, shifts, published } = state;
+  // ?business= arrives from the /start flow, and is remembered from then on
+  const [business] = useState(() => new URLSearchParams(location.search).get('business')?.slice(0, 60) || state.business);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [day, setDay] = useState(0); // the day shown on phones
+  const [error, setError] = useState('');
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [viewer, setViewer] = useState(staff[0]?.id ?? '');
+  const [note, setNote] = useState('');
+  const [pasteText, setPasteText] = useState('');
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const shiftDialog = useRef<HTMLDialogElement>(null);
+  const pasteDialog = useRef<HTMLDialogElement>(null);
+
+  const update = (next: Partial<Saved>, message = '') => {
+    const merged = { ...state, business, ...next };
+    setHistory((past) => [...past.slice(-19), state]);
+    setState(merged);
+    save(merged);
+    setNote(message);
+  };
+
+  const undo = () => {
+    const last = history.at(-1);
+    if (!last) return;
+    setHistory(history.slice(0, -1));
+    setState(last);
+    save(last);
+    setNote('Undid the last change.');
+  };
+
+  const warnings = checkRota(shifts, staff);
+  const flagged = new Set(warnings.filter((w) => w.kind === 'rest' || w.kind === 'clash').flatMap((w) => w.shifts));
+  const unpublished = !sameWeek(shifts, published);
+  const nameOf = (id: string | null) => staff.find((p) => p.id === id)?.name ?? 'Open shift';
+
+  const openShift = (d: Draft) => { setDraft(d); setError(''); shiftDialog.current?.showModal(); };
+  const addAt = (day: number, who: string) => openShift({ id: null, day, start: '09:00', end: '17:00', staff: who });
+  const edit = (s: BShift) => openShift({ id: s.id, day: s.day, start: clock(s.start), end: clock(s.end), staff: s.staff ?? '' });
+
+  const saveDraft = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    const start = fromTime(draft.start);
+    const end = fromTime(draft.end);
+    if (!draft.start || !draft.end || end <= start) return setError('The shift must end after it starts. Overnight shifts aren\'t supported in this demo.');
+    const shift: BShift = { id: draft.id ?? newId(), day: draft.day, start, end, staff: draft.staff || null };
+    update({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? shift : s)) : [...shifts, shift] }, draft.id ? 'Shift updated.' : 'Shift added.');
+    shiftDialog.current?.close();
+  };
+  const remove = () => {
+    if (!draft?.id) return;
+    update({ shifts: shifts.filter((s) => s.id !== draft.id) }, 'Shift deleted.');
+    shiftDialog.current?.close();
+  };
+  const drop = (day: number, who: string) => {
+    if (dragging) update({ shifts: shifts.map((s) => (s.id === dragging ? { ...s, day, staff: who || null } : s)) }, 'Shift moved.');
+    setDragging(null);
+  };
+
+  const publish = () => update({ published: shifts }, 'Published. The phone preview now shows this week.');
+  const reset = () => { update({ staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS }, 'Back to the example week.'); setViewer(STARTER_STAFF[0].id); };
+  // Staff tap an open shift on their phone: it's theirs, and everyone sees it straight away
+  const take = (id: string) => {
+    const next = (list: BShift[]) => list.map((s) => (s.id === id ? { ...s, staff: viewer } : s));
+    update({ shifts: next(shifts), published: next(published) }, `${nameOf(viewer)} took the open shift.`);
+  };
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([toCsv(shifts, staff)], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'rotabee-week.csv' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    // Safari reads the file after the click returns, so the link has to outlive it
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNote('Downloaded rotabee-week.csv.');
+  };
+
+  const openPaste = () => { setPasteText(''); setParsed(null); pasteDialog.current?.showModal(); };
+  const importPaste = () => {
+    if (!parsed?.shifts.length) return;
+    update({ staff: parsed.staff, shifts: parsed.shifts }, `Imported ${parsed.shifts.length} shifts for ${parsed.staff.length} people. Publish when you're happy.`);
+    setViewer(parsed.staff[0].id);
+    pasteDialog.current?.close();
+  };
+
+  const myWeek = published.filter((s) => s.staff === viewer).sort((a, b) => a.day - b.day || a.start - b.start);
+  const openShifts = published.filter((s) => !s.staff);
+  const rows = [...staff.map((p) => ({ id: p.id, p })), { id: '', p: null }];
+  const shiftLabel = (s: BShift, shown: string) => `${shown}, ${nameOf(s.staff)}, ${DAY_NAMES[s.day]}${flagged.has(s.id) ? ', has a warning' : ''}. Edit shift.`;
+  const shiftTone = (s: BShift) => (!s.staff ? 'border-dashed border-coral bg-surface' : flagged.has(s.id) ? 'border-coral bg-surface' : staff.findIndex((x) => x.id === s.staff) % 2 ? 'border-leaf bg-leaf-soft' : 'border-honey bg-honey-soft');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-display text-2xl font-extrabold">{business || 'Example café'}</p>
+          <p className="text-sm text-muted">Open {clock(OPENING[0])}–{clock(OPENING[1])} every day · tap a shift to change it, or a + to add one</p>
+        </div>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap print:hidden">
+          <button type="button" onClick={publish} disabled={!unpublished} className="btn btn-primary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:bg-leaf-soft! disabled:text-leaf-ink! disabled:opacity-100">{unpublished ? 'Publish week' : '✓ Published'}</button>
+          <button type="button" onClick={openPaste} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Paste a spreadsheet</button>
+          <button type="button" onClick={download} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Download CSV</button>
+          <button type="button" onClick={undo} disabled={!history.length} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:opacity-50">Undo</button>
+          <button type="button" onClick={() => window.print()} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Print</button>
+          <button type="button" onClick={reset} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Reset</button>
+        </div>
+      </div>
+      <p role="status" className="min-h-6 text-sm font-semibold text-leaf-ink print:hidden">{note}</p>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_260px] xl:gap-4">
+        <div className="min-w-0 space-y-6">
+          {/* Phones: one day at a time. Moving a shift is done from its edit dialog, since dragging needs a mouse. */}
+          <div className="space-y-3 md:hidden print:hidden">
+            <div role="group" aria-label="Day to show" className="grid grid-cols-7 gap-1">
+              {DAY_NAMES.map((d, i) => (
+                <button key={d} type="button" onClick={() => setDay(i)} aria-pressed={day === i} className={`press relative min-h-11 rounded-xl border font-mono text-xs uppercase ${day === i ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-muted'}`}>
+                  {d}
+                  {shifts.some((s) => s.day === i && (!s.staff || flagged.has(s.id))) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-coral"><span className="sr-only">, needs a look</span></span>}
+                </button>
+              ))}
+            </div>
+            <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface text-sm">
+              {rows.map(({ id, p }) => (
+                <li key={id || 'open'} className="flex items-start gap-3 p-3">
+                  <div className="w-24 shrink-0">
+                    <span className="block font-semibold">{p ? p.name : 'Open shifts'}</span>
+                    {p && <span className="block text-xs text-muted">{p.role}</span>}
+                    {p && <span className={`font-mono text-xs tabular-nums ${hoursFor(shifts, p.id) > p.contract ? 'font-semibold text-coral' : 'text-muted'}`}>{hoursFor(shifts, p.id)}/{p.contract}h</span>}
+                  </div>
+                  <div className="grid min-w-0 flex-1 gap-1.5">
+                    {shifts.filter((s) => s.day === day && (s.staff ?? '') === id).map((s) => (
+                      <button key={s.id} type="button" onClick={() => edit(s)} aria-label={shiftLabel(s, `${clock(s.start)}–${clock(s.end)}`)} className={`press min-h-11 rounded-lg border-2 px-3 text-left font-mono tabular-nums ${shiftTone(s)}`}>
+                        {clock(s.start)}–{clock(s.end)}
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${DAY_NAMES[day]}`} className="min-h-11 rounded-lg border border-dashed border-line-strong text-muted">+ Add</button>
+                  </div>
+                </li>
+              ))}
+              <li className="flex items-center justify-between bg-sunken p-3 font-semibold">
+                <span>{DAY_NAMES[day]} cost</span>
+                <span className="font-mono tabular-nums">{money(dayCost(shifts, staff, day))}</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="hidden overflow-x-auto rounded-3xl border border-line bg-surface md:block print:block" tabIndex={0} role="region" aria-label="Rota for the week, scrolls sideways">
+            <table className="w-full min-w-[820px] border-collapse text-sm print:min-w-0">
+              <thead>
+                <tr className="border-b border-line">
+                  <th scope="col" className="sticky left-0 z-10 w-32 bg-surface p-3 text-left font-semibold"><span className="sr-only">Person</span></th>
+                  {DAY_NAMES.map((d) => <th key={d} scope="col" className="p-2 text-left font-mono text-xs uppercase text-muted">{d}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ id, p }) => (
+                  <tr key={id || 'open'} className="border-b border-line last:border-0">
+                    <th scope="row" className="sticky left-0 z-10 bg-surface p-3 text-left align-top font-normal">
+                      <span className="block font-semibold">{p ? p.name : 'Open shifts'}</span>
+                      {p && <span className="block text-xs text-muted">{p.role}</span>}
+                      {p && <span className={`font-mono text-xs tabular-nums ${hoursFor(shifts, p.id) > p.contract ? 'font-semibold text-coral' : 'text-muted'}`}>{hoursFor(shifts, p.id)}/{p.contract}h</span>}
+                    </th>
+                    {DAY_NAMES.map((d, day) => (
+                      <td key={d} className="p-1 align-top" onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={() => drop(day, id)}>
+                        <div className="flex min-h-14 flex-col gap-1">
+                          {shifts.filter((s) => s.day === day && (s.staff ?? '') === id).map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              draggable
+                              onDragStart={() => setDragging(s.id)}
+                              onDragEnd={() => setDragging(null)}
+                              onClick={() => edit(s)}
+                              aria-label={shiftLabel(s, `${short(s.start)}–${short(s.end)}`)}
+                              className={`press min-h-10 rounded-lg border-2 px-1.5 py-1 text-left font-mono text-xs tabular-nums ${shiftTone(s)}`}
+                            >
+                              {short(s.start)}–{short(s.end)}
+                            </button>
+                          ))}
+                          <button type="button" onClick={() => addAt(day, id)} aria-label={`Add a shift for ${p ? p.name : 'anyone'} on ${d}`} className="min-h-8 flex-1 rounded-lg text-muted hover:bg-sunken print:hidden">+</button>
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-line bg-sunken">
+                  <th scope="row" className="sticky left-0 z-10 bg-sunken p-3 text-left font-semibold">Cost</th>
+                  {DAY_NAMES.map((d, day) => <td key={d} className="p-2 font-mono text-xs tabular-nums">{money(dayCost(shifts, staff, day))}</td>)}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-[1fr_auto] print:hidden">
+            <section aria-labelledby="w-title" className="rounded-3xl border border-line bg-surface p-5">
+              <h2 id="w-title" className="font-display text-xl font-extrabold">{warnings.length ? `${warnings.length} to look at before you publish` : 'No problems found'}</h2>
+              {warnings.length > 0 && (
+                <ul className="mt-3 space-y-1.5 text-ui">
+                  {warnings.map((w) => (
+                    <li key={w.kind + w.text} className="flex flex-wrap items-baseline gap-x-2"><span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{WARN_LABEL[w.kind]}</span>{w.text}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <div className="flex flex-col justify-center rounded-3xl bg-strong p-6 text-on-strong md:min-w-56">
+              <p className="text-sm text-on-strong/80">Labour this week</p>
+              <p className="font-display text-4xl font-extrabold tabular-nums text-honey">{money(weekCost(shifts, staff), 2)}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* What a member of staff sees: only the published week */}
+        <aside className="mx-auto w-full max-w-[300px] space-y-3 print:hidden">
+          <label htmlFor="viewer" className="block text-sm font-semibold">See the phone of</label>
+          <select id="viewer" value={viewer} onChange={(e) => setViewer(e.target.value)} className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3">
+            {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <div className="rounded-[40px] border-[10px] border-ink bg-paper p-4 shadow-card">
+            <div aria-hidden="true" className="mx-auto mb-3 h-4 w-20 rounded-full bg-ink" />
+            <div className="min-h-80 space-y-2.5">
+              <p className="font-display text-lg font-extrabold">Hi {nameOf(viewer)}</p>
+              {unpublished && <p className="rounded-xl bg-honey-soft px-3 py-2 text-xs font-semibold text-honey-ink">Changes aren&apos;t published yet, so this is the last published week.</p>}
+              {myWeek.length === 0 && <p className="text-sm text-muted">No shifts this week.</p>}
+              <ul className="space-y-1.5">
+                {myWeek.map((s) => (
+                  <li key={s.id} className="flex justify-between rounded-xl border-2 border-leaf bg-leaf-soft px-3 py-1.5 text-xs">
+                    <span className="font-semibold">{DAY_NAMES[s.day]}</span><span className="font-mono tabular-nums">{clock(s.start)}–{clock(s.end)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="font-mono text-xs tabular-nums text-muted">{myWeek.reduce((sum, s) => sum + length(s), 0)}h this week</p>
+              {openShifts.map((s) => (
+                <div key={s.id} className="rounded-xl border-2 border-dashed border-coral p-2.5 text-xs">
+                  <p className="font-bold">Open: {DAY_NAMES[s.day]} {clock(s.start)}–{clock(s.end)}</p>
+                  <button type="button" onClick={() => take(s.id)} className="press mt-1.5 min-h-9 rounded-full bg-ink px-3 font-bold text-paper">Take this shift</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <dialog ref={shiftDialog} aria-labelledby="sd-title" className="m-auto w-[min(92vw,420px)] rounded-3xl border border-line bg-surface p-6 text-ink backdrop:bg-black/50">
+        {draft && (
+          <form onSubmit={saveDraft} className="space-y-4">
+            <h2 id="sd-title" className="font-display text-2xl font-extrabold">{draft.id ? 'Edit shift' : 'Add a shift'}</h2>
+            <div className="grid gap-1.5">
+              <label htmlFor="sd-who" className="font-semibold">Who</label>
+              <select id="sd-who" value={draft.staff} onChange={(e) => setDraft({ ...draft, staff: e.target.value })} className="min-h-11 rounded-xl border border-line-strong bg-paper px-3">
+                {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                <option value="">Open shift (anyone can take it)</option>
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <label htmlFor="sd-day" className="font-semibold">Day</label>
+              <select id="sd-day" value={draft.day} onChange={(e) => setDraft({ ...draft, day: Number(e.target.value) })} className="min-h-11 rounded-xl border border-line-strong bg-paper px-3">
+                {DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5"><label htmlFor="sd-start" className="font-semibold">Start</label><input id="sd-start" type="time" step={1800} value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
+              <div className="grid gap-1.5"><label htmlFor="sd-end" className="font-semibold">End</label><input id="sd-end" type="time" step={1800} value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
+            </div>
+            {error && <p role="alert" className="text-sm font-semibold text-coral">{error}</p>}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button className="btn btn-primary min-h-11 px-5 text-ui">Save</button>
+              <button type="button" onClick={() => shiftDialog.current?.close()} className="btn btn-secondary min-h-11 px-5 text-ui">Cancel</button>
+              {draft.id && <button type="button" onClick={remove} className="ml-auto min-h-11 px-3 text-ui font-semibold text-coral underline underline-offset-2">Delete</button>}
+            </div>
+          </form>
+        )}
+      </dialog>
+
+      <dialog ref={pasteDialog} aria-labelledby="pd-title" className="m-auto w-[min(92vw,620px)] rounded-3xl border border-line bg-surface p-6 text-ink backdrop:bg-black/50">
+        <div className="space-y-4">
+          <h2 id="pd-title" className="font-display text-2xl font-extrabold">Paste a spreadsheet</h2>
+          <p className="text-ui text-muted">Copy your rota from Excel or Google Sheets and paste it here: a header row of days, then one person per row, with times like 7-15 or 07:00-15:00.</p>
+          <label htmlFor="pd-text" className="sr-only">Your rota</label>
+          <textarea
+            id="pd-text"
+            rows={7}
+            value={pasteText}
+            onChange={(e) => { setPasteText(e.target.value); setParsed(e.target.value.trim() ? parsePaste(e.target.value, staff) : null); }}
+            className="w-full rounded-xl border border-line-strong bg-paper p-3 font-mono text-base"
+          />
+          <button type="button" onClick={() => { setPasteText(EXAMPLE_PASTE); setParsed(parsePaste(EXAMPLE_PASTE, staff)); }} className="min-h-11 text-ui font-semibold underline underline-offset-2">Use an example</button>
+          {parsed && (
+            <div className="space-y-2 rounded-2xl bg-sunken p-4 text-ui" role="status">
+              <p className="font-semibold">Found {parsed.shifts.length} shifts for {parsed.staff.length} {parsed.staff.length === 1 ? 'person' : 'people'}.</p>
+              {parsed.problems.length > 0 && (
+                <ul className="space-y-1 text-coral">{parsed.problems.slice(0, 5).map((p) => <li key={p}>{p}</li>)}</ul>
+              )}
+              {parsed.problems.length > 5 && <p className="text-muted">and {parsed.problems.length - 5} more.</p>}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={importPaste} disabled={!parsed?.shifts.length} className="btn btn-primary min-h-11 px-5 text-ui disabled:opacity-50">Replace this week</button>
+            <button type="button" onClick={() => pasteDialog.current?.close()} className="btn btn-secondary min-h-11 px-5 text-ui">Cancel</button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
+}
