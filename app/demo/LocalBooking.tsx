@@ -112,7 +112,7 @@ export default function LocalBooking() {
         <p aria-live="polite" id="bk-when-msg" className="min-h-6 font-semibold">{when ? `Selected: ${when}` : e.when ? <span className="text-coral">{e.when}</span> : <span className="font-normal text-muted">Tap a dashed slot to choose it.</span>}</p>
       </section>
 
-      <section className={`space-y-4 transition-opacity ${when ? '' : 'opacity-50'}`}>
+      <section className="space-y-4">
         <h2 className="font-display text-2xl font-extrabold"><span className="text-honey-ink">2.</span> Tell us about your business</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="bk-name" label="Your name" error={e.name}><input id="bk-name" name="name" autoComplete="name" defaultValue={v.name} aria-invalid={!!e.name} aria-describedby="bk-name-error" className={input} /></Field>
