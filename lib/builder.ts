@@ -48,6 +48,10 @@ export const weekCost = (shifts: BShift[], staff: Staff[]) =>
 const byTime = (a: BShift, b: BShift) => a.day - b.day || a.start - b.start;
 const label = (s: BShift) => `${DAY_NAMES[s.day]} ${clock(s.start)}–${clock(s.end)}`;
 
+// Can this person take the shift, or are they already working then?
+export const isBusy = (shifts: BShift[], id: string, wanted: BShift) =>
+  shifts.some((s) => s.staff === id && s.day === wanted.day && s.start < wanted.end && wanted.start < s.end);
+
 // Times nobody is on shift during opening hours, for one day. Open shifts don't count as cover.
 export function gapsOn(shifts: BShift[], day: number, [open, close] = OPENING): [number, number][] {
   const gaps: [number, number][] = [];

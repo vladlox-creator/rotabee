@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTER_SHIFTS, STARTER_STAFF, checkRota, csvCell, dayCost, gapsOn, hoursFor, parsePaste, parseRange, toCsv, weekCost, type BShift, type Staff } from './builder.ts';
+import { STARTER_SHIFTS, STARTER_STAFF, checkRota, csvCell, dayCost, gapsOn, hoursFor, isBusy, parsePaste, parseRange, toCsv, weekCost, type BShift, type Staff } from './builder.ts';
 
 const P: Staff[] = [{ id: 'a', name: 'Ana', role: 'Bar', rate: 10, contract: 10 }];
 const shift = (day: number, start: number, end: number, staff: string | null = 'a', id = `${day}-${start}`): BShift => ({ id, day, start, end, staff });
@@ -29,6 +29,14 @@ test('warnings: overtime, short rest, double booking, open', () => {
   assert.deepEqual(kinds([shift(0, 7, 20), shift(0, 8, 10), shift(0, 12, 14)]), ['over', 'clash', 'clash']); // a long shift overlapping two others
   assert.deepEqual(kinds([shift(0, 15, 22), shift(0, 16, 17), shift(1, 7, 8)]), ['clash', 'rest']); // rest counts from the latest finish
   assert.deepEqual(kinds([shift(3, 8, 12, null)]), ['open']);
+});
+
+test('nobody can take an open shift while they are working', () => {
+  const mine = [shift(0, 8, 12)];
+  assert.equal(isBusy(mine, 'a', shift(0, 11, 15, null)), true);
+  assert.equal(isBusy(mine, 'a', shift(0, 12, 15, null)), false); // straight after is fine
+  assert.equal(isBusy(mine, 'a', shift(1, 8, 12, null)), false);
+  assert.equal(isBusy(mine, 'b', shift(0, 8, 12, null)), false);
 });
 
 test('gaps only count staffed shifts inside opening hours', () => {

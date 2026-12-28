@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
+import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, isBusy, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
 import { money } from '@/lib/money';
 
 // ponytail: saved in this browser only. A real product needs accounts and a database behind this.
@@ -266,7 +266,9 @@ export default function RotaBuilder() {
               {openShifts.map((s) => (
                 <div key={s.id} className="rounded-xl border-2 border-dashed border-coral p-2.5 text-xs">
                   <p className="font-bold">Open: {DAY_NAMES[s.day]} {clock(s.start)}–{clock(s.end)}</p>
-                  <button type="button" onClick={() => take(s.id)} className="press mt-1.5 min-h-9 rounded-full bg-ink px-3 font-bold text-paper">Take this shift</button>
+                  {isBusy(published, viewer, s)
+                    ? <p className="mt-1 text-muted">You&apos;re already working then.</p>
+                    : <button type="button" onClick={() => take(s.id)} className="press mt-1.5 min-h-9 rounded-full bg-ink px-3 font-bold text-paper">Take this shift</button>}
                 </div>
               ))}
             </div>
