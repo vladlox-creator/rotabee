@@ -34,7 +34,9 @@ export default function RotaBuilder() {
   const [day, setDay] = useState(0); // the day shown on phones
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
-  const [viewer, setViewer] = useState(staff[0]?.id ?? '');
+  const [chosen, setViewer] = useState('');
+  // Undo or an import can take the chosen person off the team, so fall back to the first one
+  const viewer = staff.find((p) => p.id === chosen)?.id ?? staff[0]?.id ?? '';
   const [note, setNote] = useState('');
   const [pasteText, setPasteText] = useState('');
   const [parsed, setParsed] = useState<Parsed | null>(null);
@@ -88,7 +90,7 @@ export default function RotaBuilder() {
   };
 
   const publish = () => update({ published: shifts }, 'Published. The phone preview now shows this week.');
-  const reset = () => { update({ staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS }, 'Back to the example week.'); setViewer(STARTER_STAFF[0].id); };
+  const reset = () => { update({ staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS }, 'Back to the example week.'); };
   // Staff tap an open shift on their phone: it's theirs, and everyone sees it straight away
   const take = (id: string) => {
     const next = (list: BShift[]) => list.map((s) => (s.id === id ? { ...s, staff: viewer } : s));
@@ -110,7 +112,6 @@ export default function RotaBuilder() {
   const importPaste = () => {
     if (!parsed?.shifts.length) return;
     update({ staff: parsed.staff, shifts: parsed.shifts }, `Imported ${parsed.shifts.length} shifts for ${parsed.staff.length} people. Publish when you're happy.`);
-    setViewer(parsed.staff[0].id);
     pasteDialog.current?.close();
   };
 
