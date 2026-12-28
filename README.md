@@ -15,9 +15,11 @@ Built by Vladislav with AI assistance. **Next.js, TypeScript and Tailwind.**
 ## What it does
 
 - **Build a week:** add, edit and drag shifts, with the cost of each day
-- **Catch problems:** overtime, too little rest, double bookings and hours nobody covers
-- **Paste a spreadsheet:** from Excel or Google Sheets. Cells it can't read are marked
-- **Preview on a phone:** staff see only what is published, and can take open shifts
+- **Copy last week:** weeks have real dates, so next week starts from this one instead of from nothing
+- **Edit the team:** names, pay, contracted hours and the days someone never works
+- **Catch problems:** overtime, too little rest (also from Sunday to Monday), double bookings, shifts on a day off and hours nobody covers
+- **Paste a spreadsheet:** from Excel, Google Sheets or the app's own CSV file. Cells it can't read are listed
+- **Preview on a phone:** staff see only what is published, and can take open shifts unless they are already working
 - **Export:** download the week as a CSV file
 
 The site around it has pricing, guides, a three-step free trial, and light and dark themes.
@@ -26,6 +28,7 @@ The site around it has pricing, guides, a three-step free trial, and light and d
 
 - **Show it, don't describe it:** the builder works without signing up
 - **Logic apart from pages:** the warnings, spreadsheet reading and CSV export are plain functions with their own tests
+- **Old saves still open:** the saved rota is checked before it is used, so damaged data or an older version can't break the page
 - **Safe exports:** a pasted name can't run as a formula when the CSV file opens in Excel
 - **Works without keys:** payments, email and booking each have a local stand-in, so you can try everything on one computer
 
@@ -72,6 +75,7 @@ Every service is optional. Add a key and the real service replaces the local sta
 ## Where things are
 
 - `lib/content.ts`: plans, comparison table, customer stories and FAQ. Edit copy here.
+- `lib/builder.ts` and `lib/weeks.ts`: the rules of the rota builder. `components/RotaBuilder.tsx` is its page.
 - `lib/rota.ts` and `components/MiniRota.tsx`: the interactive rota on the home page.
 - `lib/stripe.ts`, `app/api/checkout`, `app/api/stripe-webhook`: payments, with plain `fetch` and no SDK.
 - `app/contact/actions.ts`: the contact form's server action, spam trap and rate limit.
