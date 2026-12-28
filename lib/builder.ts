@@ -12,7 +12,8 @@ export type Warning = { kind: 'over' | 'rest' | 'clash' | 'gap' | 'open'; text: 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 export const clock = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 export const short = (h: number) => (h % 1 ? clock(h) : String(h).padStart(2, '0'));
-export const length = (s: BShift) => s.end - s.start;
+const round = (n: number) => Math.round(n * 100) / 100; // 07:10 is 7.1666…, and nobody wants to read that
+export const length = (s: BShift) => round(s.end - s.start);
 
 export const STARTER_STAFF: Staff[] = [
   { id: 'ana', name: 'Ana', role: 'Supervisor', rate: 14.5, contract: 42 },
@@ -36,7 +37,7 @@ export const STARTER_SHIFTS: BShift[] = week([
 ]);
 
 export const hoursFor = (shifts: BShift[], id: string) =>
-  shifts.filter((s) => s.staff === id).reduce((sum, s) => sum + length(s), 0);
+  round(shifts.filter((s) => s.staff === id).reduce((sum, s) => sum + s.end - s.start, 0));
 
 const rateOf = (staff: Staff[], id: string | null) => staff.find((p) => p.id === id)?.rate ?? 0;
 export const dayCost = (shifts: BShift[], staff: Staff[], day: number) =>
@@ -72,7 +73,7 @@ export function checkRota(shifts: BShift[], staff: Staff[]): Warning[] {
       if (last?.day === s.day && s.start < last.end) {
         out.push({ kind: 'clash', text: `${p.name} is booked twice: ${label(last)} and ${clock(s.start)}–${clock(s.end)}`, shifts: [last.id, s.id] });
       } else if (last && last.day !== s.day) {
-        const rest = (s.day - last.day) * 24 + s.start - last.end;
+        const rest = round((s.day - last.day) * 24 + s.start - last.end);
         if (rest < MIN_REST) out.push({ kind: 'rest', text: `${p.name} has ${rest}h rest between ${label(last)} and ${label(s)}`, shifts: [last.id, s.id] });
       }
       if (!last || last.day !== s.day || s.end > last.end) last = s;

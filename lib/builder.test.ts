@@ -14,6 +14,12 @@ test('cost and hours skip open shifts', () => {
   assert.equal(weekCost(s, P), 40);
 });
 
+test('odd minutes still give short numbers', () => {
+  const s = [shift(0, 7 + 10 / 60, 12), shift(1, 7 + 10 / 60, 12)];
+  assert.equal(hoursFor(s, 'a'), 9.67);
+  assert.match(toCsv(s, P), /07:10,12:00,4.83,/);
+});
+
 test('warnings: overtime, short rest, double booking, open', () => {
   assert.deepEqual(kinds([shift(0, 8, 16), shift(1, 8, 12)]), ['over']);
   assert.deepEqual(kinds([shift(0, 16, 20), shift(1, 6, 10)]), ['rest']); // 10h rest

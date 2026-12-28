@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, length, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
+import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
 import { money } from '@/lib/money';
 
 // ponytail: saved in this browser only. A real product needs accounts and a database behind this.
@@ -261,7 +261,7 @@ export default function RotaBuilder() {
                   </li>
                 ))}
               </ul>
-              <p className="font-mono text-xs tabular-nums text-muted">{myWeek.reduce((sum, s) => sum + length(s), 0)}h this week</p>
+              <p className="font-mono text-xs tabular-nums text-muted">{hoursFor(published, viewer)}h this week</p>
               {openShifts.map((s) => (
                 <div key={s.id} className="rounded-xl border-2 border-dashed border-coral p-2.5 text-xs">
                   <p className="font-bold">Open: {DAY_NAMES[s.day]} {clock(s.start)}–{clock(s.end)}</p>
@@ -291,8 +291,8 @@ export default function RotaBuilder() {
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5"><label htmlFor="sd-start" className="font-semibold">Start</label><input id="sd-start" type="time" step={1800} value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
-              <div className="grid gap-1.5"><label htmlFor="sd-end" className="font-semibold">End</label><input id="sd-end" type="time" step={1800} value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
+              <div className="grid gap-1.5"><label htmlFor="sd-start" className="font-semibold">Start</label><input id="sd-start" type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
+              <div className="grid gap-1.5"><label htmlFor="sd-end" className="font-semibold">End</label><input id="sd-end" type="time" value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} className="min-h-11 w-full min-w-0 rounded-xl border border-line-strong bg-paper px-3" /></div>
             </div>
             {error && <p role="alert" className="text-sm font-semibold text-coral">{error}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
