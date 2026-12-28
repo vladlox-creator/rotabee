@@ -16,6 +16,8 @@ const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s));
 
 const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); return h + (m || 0) / 60; };
 const sameWeek = (a: BShift[], b: BShift[]) => JSON.stringify(a) === JSON.stringify(b);
+// Actions used now and then look like links, so Publish is the one that stands out
+const QUIET = 'min-h-11 px-2 text-ui font-semibold underline underline-offset-2 aria-disabled:cursor-default aria-disabled:no-underline aria-disabled:opacity-50 print:hidden';
 const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', off: 'Day off', gap: 'Gap', open: 'Open shift' };
 
 type Draft = { id: string | null; day: number; start: string; end: string; staff: string };
@@ -96,7 +98,8 @@ export default function RotaBuilder() {
     setDragging(null);
   };
 
-  const publish = () => updateWeek({ published: shifts }, 'Published. The phone preview now shows this week.');
+  // Publish and Undo are aria-disabled, not disabled: a disabled button drops the keyboard focus it was pressed with
+  const publish = () => { if (unpublished) updateWeek({ published: shifts }, 'Published. The phone preview now shows this week.'); };
   const reset = () => { const { staff, weeks } = freshStart(thisWeek()); update({ staff, weeks }, 'Back to the example week.'); setWeek(thisWeek()); };
   const copyLast = () => {
     if (copyFrom) updateWeek({ shifts: copyShifts(weeks[copyFrom].shifts, staff) }, `Copied ${weekLabel(copyFrom)}. Staff see it when you publish.`);
@@ -139,26 +142,33 @@ export default function RotaBuilder() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-display text-2xl font-extrabold">{business || 'Example café'}</p>
-          <p className="text-sm text-muted">Open {clock(OPENING[0])}–{clock(OPENING[1])} every day · tap a shift to change it, or a + to add one</p>
+          {/* The hint makes way for the last action's message, so neither needs a line of its own */}
+          <div className="min-h-10 text-sm sm:min-h-5">
+            <p role="status" className="font-semibold text-leaf-ink print:hidden">{note}</p>
+            <p className={`text-muted ${note ? 'hidden print:block' : ''}`}>Open {clock(OPENING[0])}–{clock(OPENING[1])} every day · tap a shift to change it, or a + to add one</p>
+          </div>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap print:hidden">
-          <button type="button" onClick={publish} disabled={!unpublished} className={`btn btn-primary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! ${shifts.length ? 'disabled:bg-leaf-soft! disabled:text-leaf-ink! disabled:opacity-100' : ''}`}>{unpublished || !shifts.length ? 'Publish week' : '✓ Published'}</button>
           <button type="button" onClick={() => { setTeamOpens(teamOpens + 1); teamDialog.current?.showModal(); }} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Edit team</button>
           <button type="button" onClick={openPaste} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Paste a spreadsheet</button>
-          <button type="button" onClick={download} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Download CSV</button>
-          <button type="button" onClick={undo} disabled={!history.length} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:opacity-50">Undo</button>
-          <button type="button" onClick={() => window.print()} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Print</button>
-          <button type="button" onClick={reset} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Reset</button>
+          <button type="button" onClick={publish} aria-disabled={!unpublished} className={`btn btn-primary col-span-2 min-h-11 px-3! text-ui leading-tight sm:min-w-36 sm:px-[22px]! aria-disabled:cursor-default ${shifts.length ? 'aria-disabled:bg-leaf-soft! aria-disabled:text-leaf-ink! aria-disabled:opacity-100' : 'aria-disabled:opacity-60'}`}>{unpublished || !shifts.length ? 'Publish week' : '✓ Published'}</button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => goTo(moveWeek(week, -1))} aria-label="Previous week" className="btn btn-secondary size-12 px-0! print:hidden">←</button>
-        <h2 aria-live="polite" className="min-w-52 text-center font-display text-lg font-extrabold tabular-nums print:text-left">{weekLabel(week)}</h2>
-        <button type="button" onClick={() => goTo(moveWeek(week, 1))} aria-label="Next week" className="btn btn-secondary size-12 px-0! print:hidden">→</button>
-        {week !== thisWeek() && <button type="button" onClick={() => goTo(thisWeek())} className="min-h-11 px-2 text-ui font-semibold underline underline-offset-2 print:hidden">This week</button>}
-        {shifts.length > 0 && copyFrom && <button type="button" onClick={copyLast} className="min-h-11 px-2 text-ui font-semibold underline underline-offset-2 print:hidden">Replace with {copyFrom === moveWeek(week, -1) ? 'last week' : weekLabel(copyFrom)}</button>}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => goTo(moveWeek(week, -1))} aria-label="Previous week" className="btn btn-secondary size-11 min-h-11 px-0! print:hidden">←</button>
+          <h2 aria-live="polite" className="min-w-52 text-center font-display text-lg font-extrabold tabular-nums print:text-left">{weekLabel(week)}</h2>
+          <button type="button" onClick={() => goTo(moveWeek(week, 1))} aria-label="Next week" className="btn btn-secondary size-11 min-h-11 px-0! print:hidden">→</button>
+          {week !== thisWeek() && <button type="button" onClick={() => goTo(thisWeek())} className={QUIET}>This week</button>}
+          {shifts.length > 0 && copyFrom && <button type="button" onClick={copyLast} className={QUIET}>Replace with {copyFrom === moveWeek(week, -1) ? 'last week' : weekLabel(copyFrom)}</button>}
+        </div>
+        <div className="-mx-2 flex flex-wrap items-center">
+          <button type="button" onClick={undo} aria-disabled={!history.length} className={QUIET}>Undo</button>
+          <button type="button" onClick={download} className={QUIET}>Download CSV</button>
+          <button type="button" onClick={() => window.print()} className={QUIET}>Print</button>
+          <button type="button" onClick={reset} className={QUIET}>Reset</button>
+        </div>
       </div>
-      <p role="status" className="min-h-6 text-sm font-semibold text-leaf-ink print:hidden">{note}</p>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_260px] xl:gap-4">
         <div className="min-w-0 space-y-6">
