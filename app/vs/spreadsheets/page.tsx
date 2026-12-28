@@ -30,7 +30,7 @@ export default function VsSpreadsheets() {
           <p className="text-lg text-muted">A spreadsheet is free and you already know it. Here&apos;s where it does the job, and where it starts costing you time.</p>
         </header>
 
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface" tabIndex={0} role="region" aria-label="Comparison table, scrolls sideways on small screens">
           <table className="w-full min-w-[560px] text-left text-ui">
             <thead className="border-b border-line text-xs font-bold uppercase tracking-wider text-honey-ink">
               <tr><th scope="col" className="p-4 font-medium"><span className="sr-only">Compare</span></th><th scope="col" className="p-4 font-medium">Spreadsheet</th><th scope="col" className="p-4 font-medium">Rotabee</th></tr>

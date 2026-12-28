@@ -67,7 +67,7 @@ export default function Pricing() {
 
       <section className="space-y-4">
         <h2 className="font-display text-3xl font-extrabold tracking-tight">Compare plans</h2>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface" tabIndex={0} role="region" aria-label="Comparison table, scrolls sideways on small screens">
           <table className="w-full min-w-[560px] text-left text-ui">
             <thead className="border-b border-line text-xs font-bold uppercase tracking-wider text-honey-ink">
               <tr><th className="p-4 font-medium" scope="col"><span className="sr-only">Feature</span></th>{PLANS.map((p) => <th key={p.id} scope="col" className="p-4 font-medium">{p.name}</th>)}</tr>
