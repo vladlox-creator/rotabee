@@ -129,18 +129,24 @@ export function parseRange(text: string): [number, number] | null {
 
 export type Parsed = { staff: Staff[]; shifts: BShift[]; problems: string[] };
 
-// Two layouts: a grid (a header row of days, one person per row) or a list (name, day, times).
-// Tabs come from Excel and Sheets; commas from a CSV. People we already know keep their role and rate.
+// Commas inside quotes belong to the cell, and a doubled quote is a real one. The ' that toCsv puts before a formula comes off again.
+function csvLine(line: string) {
+  const cells = [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
+  return cells.map((c) => c.replace(/^'(?=[=+\-@])/, ''));
+}
+
+// Three layouts: a grid (a header row of days, one person per row), a list with a header (what Download CSV makes),
+// or a plain list (name, day, times). Tabs come from Excel and Sheets; commas from a CSV. People we already know keep their role and rate.
 export function parsePaste(text: string, known: Staff[]): Parsed {
-  const lines = text.split(/\r?\n/).map((l) => l.split(l.includes('\t') ? '\t' : ',').map((c) => c.trim()));
+  const lines = text.split(/\r?\n/).map((l) => (l.includes('\t') ? l.split('\t') : csvLine(l)).map((c) => c.trim()));
   const staff: Staff[] = [];
   const shifts: BShift[] = [];
   const problems: string[] = [];
-  const person = (name: string) => {
+  const person = (name: string, role = 'Staff', rate = 13) => {
     const key = name.toLowerCase();
     let p = staff.find((x) => x.name.toLowerCase() === key);
     if (!p) {
-      p = known.find((x) => x.name.toLowerCase() === key) ?? { id: newId(), name, role: 'Staff', rate: 13, contract: 40 };
+      p = known.find((x) => x.name.toLowerCase() === key) ?? { id: newId(), name, role, rate, contract: 40 };
       staff.push(p);
     }
     return p;
@@ -152,6 +158,19 @@ export function parsePaste(text: string, known: Staff[]): Parsed {
       else problems.push(`${where}: couldn't read "${part.trim()}"`);
     }
   };
+
+  const columns = lines[0].map((c) => c.toLowerCase());
+  const col = Object.fromEntries(['name', 'role', 'day', 'start', 'end', 'rate'].map((c) => [c, columns.indexOf(c)]));
+  if (['name', 'day', 'start', 'end'].every((c) => col[c] !== -1)) {
+    lines.slice(1).forEach((cells, i) => {
+      if (cells.every((c) => !c)) return;
+      const day = dayIndex(cells[col.day] ?? '');
+      if (!cells[col.name] || day === undefined) return void problems.push(`Row ${i + 2}: expected a name and a day`);
+      const who = person(cells[col.name], cells[col.role] || undefined, Number(cells[col.rate]) || undefined);
+      add(who, day, `${cells[col.start]}-${cells[col.end]}`, `Row ${i + 2}`);
+    });
+    return { staff, shifts, problems };
+  }
 
   const headerAt = lines.findIndex((cells) => cells.filter((c) => dayIndex(c) !== undefined).length >= 2);
   if (headerAt !== -1) {
