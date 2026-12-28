@@ -132,7 +132,7 @@ export type Parsed = { staff: Staff[]; shifts: BShift[]; problems: string[] };
 
 // Commas inside quotes belong to the cell, and a doubled quote is a real one. The ' that toCsv puts before a formula comes off again.
 function csvLine(line: string) {
-  const cells = [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
+  const cells = [...`,${line}`.matchAll(/,(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
   return cells.map((c) => c.replace(/^'(?=[=+\-@])/, ''));
 }
 

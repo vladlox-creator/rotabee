@@ -66,6 +66,12 @@ test('pasting a grid: known people keep their rate, bad cells are flagged', () =
   assert.deepEqual(r.problems, ['Row 3, Mon: couldn\'t read "banana"']);
 });
 
+test('a CSV grid with an empty corner and empty cells', () => {
+  const r = parsePaste(',Mon,Tue,Wed\nAna,7-15,,8-12', P);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.shifts.map((s) => [s.day, s.start, s.end]), [[0, 7, 15], [2, 8, 12]]);
+});
+
 test('pasting a list, from CSV', () => {
   const r = parsePaste('Ana,Monday,07:00,15:00\nAna,Funday,07:00,15:00', P);
   assert.deepEqual(r.shifts.map((s) => [s.day, s.start, s.end]), [[0, 7, 15]]);
