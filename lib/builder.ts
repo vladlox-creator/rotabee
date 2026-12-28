@@ -108,7 +108,7 @@ export function toCsv(shifts: BShift[], staff: Staff[]) {
 const DAY_LOOKUP: Record<string, number> = { mon: 0, tue: 1, tues: 1, wed: 2, thu: 3, thur: 3, thurs: 3, fri: 4, sat: 5, sun: 6, monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4, saturday: 5, sunday: 6 };
 const dayIndex = (cell: string) => DAY_LOOKUP[cell.trim().toLowerCase().replace(/[.:]$/, '')];
 const OFF = /^(|off|-|–|—|x|rest|hol|holiday)$/i;
-const RANGE = /^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?$/i;
+const RANGE = /^(\d{1,2})(?:[:.]([0-5]\d))?\s*(am|pm)?\s*(?:-|–|—|to)\s*(\d{1,2})(?:[:.]([0-5]\d))?\s*(am|pm)?$/i;
 
 const to24 = (h: number, min: string | undefined, ampm: string | undefined) => {
   const m = ampm?.toLowerCase();
@@ -116,13 +116,14 @@ const to24 = (h: number, min: string | undefined, ampm: string | undefined) => {
   return hour + Number(min ?? 0) / 60;
 };
 
-// "07:00-15:00", "7-15", "7am-3pm", "7.30 to 15". "9-5" reads as 09:00–17:00. Overnight shifts aren't supported.
+// "07:00-15:00", "7-15", "7am-3pm", "7.30 to 15". "9-5" reads as 09:00–17:00 and "1-5pm" as 13:00–17:00. Overnight shifts aren't supported.
 export function parseRange(text: string): [number, number] | null {
   const m = text.trim().match(RANGE);
   if (!m) return null;
-  const start = to24(Number(m[1]), m[2], m[3]);
+  let start = to24(Number(m[1]), m[2], m[3]);
   let end = to24(Number(m[4]), m[5], m[6]);
   if (end <= start && !m[3] && !m[6] && end <= 12) end += 12;
+  if (!m[3] && m[6]?.toLowerCase() === 'pm' && start + 12 < end) start += 12;
   return start < 24 && end <= 24 && end > start ? [start, end] : null;
 }
 

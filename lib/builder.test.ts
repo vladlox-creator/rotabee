@@ -43,6 +43,9 @@ test('reading times', () => {
   assert.deepEqual(parseRange('7am-3pm'), [7, 15]);
   assert.deepEqual(parseRange('7.30 to 15'), [7.5, 15]);
   assert.deepEqual(parseRange('9-5'), [9, 17]);
+  assert.deepEqual(parseRange('9-5pm'), [9, 17]);
+  assert.deepEqual(parseRange('1-5pm'), [13, 17]); // not one in the morning
+  assert.equal(parseRange('7:75-9'), null);
   assert.deepEqual(parseRange('12pm-1pm'), [12, 13]);
   assert.equal(parseRange('22-6'), null); // overnight
   assert.equal(parseRange('15-14:00pm'), null);
