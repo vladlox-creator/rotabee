@@ -46,7 +46,7 @@ export const weekCost = (shifts: BShift[], staff: Staff[]) =>
   DAY_NAMES.reduce((sum, _, d) => sum + dayCost(shifts, staff, d), 0);
 
 const byTime = (a: BShift, b: BShift) => a.day - b.day || a.start - b.start;
-const label = (s: BShift) => `${DAY_NAMES[s.day]} ${clock(s.start)}–${clock(s.end)}`;
+const label = (s: BShift) => `${DAY_NAMES[(s.day + 7) % 7]} ${clock(s.start)}–${clock(s.end)}`;
 
 // Can this person take the shift, or are they already working then?
 export const isBusy = (shifts: BShift[], id: string, wanted: BShift) =>
@@ -65,14 +65,16 @@ export function gapsOn(shifts: BShift[], day: number, [open, close] = OPENING): 
   return gaps;
 }
 
-export function checkRota(shifts: BShift[], staff: Staff[]): Warning[] {
+// lastWeek is only read for its Sunday, to check the rest before this Monday
+export function checkRota(shifts: BShift[], staff: Staff[], lastWeek: BShift[] = []): Warning[] {
   const out: Warning[] = [];
   for (const p of staff) {
     const mine = shifts.filter((s) => s.staff === p.id).sort(byTime);
     const total = hoursFor(shifts, p.id);
     if (total > p.contract) out.push({ kind: 'over', text: `${p.name} is on ${total}h, over a ${p.contract}h contract`, shifts: mine.map((s) => s.id) });
     // Each shift is compared with the one that finished last before it, so a long shift can't hide a later overlap
-    let last: BShift | undefined;
+    const sunday = lastWeek.filter((s) => s.staff === p.id && s.day === 6).sort((a, b) => b.end - a.end)[0];
+    let last: BShift | undefined = sunday && { ...sunday, day: -1 };
     for (const s of mine) {
       if (last?.day === s.day && s.start < last.end) {
         out.push({ kind: 'clash', text: `${p.name} is booked twice: ${label(last)} and ${clock(s.start)}–${clock(s.end)}`, shifts: [last.id, s.id] });
@@ -98,11 +100,14 @@ export const csvCell = (v: string | number) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function toCsv(shifts: BShift[], staff: Staff[]) {
-  const rows: (string | number)[][] = [['Name', 'Role', 'Day', 'Start', 'End', 'Hours', 'Rate', 'Pay']];
+// week is the date of its Monday
+export function toCsv(shifts: BShift[], staff: Staff[], week: string) {
+  const [y, m, d] = week.split('-').map(Number);
+  const date = (day: number) => new Date(Date.UTC(y, m - 1, d + day)).toISOString().slice(0, 10);
+  const rows: (string | number)[][] = [['Name', 'Role', 'Date', 'Day', 'Start', 'End', 'Hours', 'Rate', 'Pay']];
   for (const p of staff) {
     for (const s of shifts.filter((x) => x.staff === p.id).sort(byTime)) {
-      rows.push([p.name, p.role, DAY_NAMES[s.day], clock(s.start), clock(s.end), length(s), p.rate.toFixed(2), (length(s) * p.rate).toFixed(2)]);
+      rows.push([p.name, p.role, date(s.day), DAY_NAMES[s.day], clock(s.start), clock(s.end), length(s), p.rate.toFixed(2), (length(s) * p.rate).toFixed(2)]);
     }
   }
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';

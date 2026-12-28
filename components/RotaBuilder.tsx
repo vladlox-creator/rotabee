@@ -1,20 +1,15 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { DAY_NAMES, EXAMPLE_PASTE, OPENING, STARTER_SHIFTS, STARTER_STAFF, checkRota, clock, dayCost, hoursFor, isBusy, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed, type Staff } from '@/lib/builder';
+import { DAY_NAMES, EXAMPLE_PASTE, OPENING, checkRota, clock, dayCost, hoursFor, isBusy, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed } from '@/lib/builder';
 import { money } from '@/lib/money';
+import { EMPTY_WEEK, copyShifts, dateOf, freshStart, lastPlanned, mondayOf, moveWeek, readSaved, weekLabel, type Saved, type Week } from '@/lib/weeks';
 
 // ponytail: saved in this browser only. A real product needs accounts and a database behind this.
 const KEY = 'rotabee-try';
-type Saved = { staff: Staff[]; shifts: BShift[]; published: BShift[]; business: string };
-
+const thisWeek = () => mondayOf(new Date());
 const load = (): Saved => {
-  const fresh = { staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS, business: '' };
-  try {
-    return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
-  } catch {
-    return fresh;
-  }
+  try { return readSaved(localStorage.getItem(KEY), thisWeek()); } catch { return freshStart(thisWeek()); }
 };
 const save = (s: Saved) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked: the page still works until reload */ } };
 
@@ -26,12 +21,16 @@ type Draft = { id: string | null; day: number; start: string; end: string; staff
 
 export default function RotaBuilder() {
   const [state, setState] = useState<Saved>(load);
-  const [history, setHistory] = useState<Saved[]>([]); // ponytail: the last 20 changes, this visit only
-  const { staff, shifts, published } = state;
+  const [history, setHistory] = useState<{ state: Saved; week: string }[]>([]); // ponytail: the last 20 changes, this visit only
+  const [week, setWeek] = useState(thisWeek); // the week on screen, by its Monday
+  const { staff, weeks } = state;
+  const { shifts, published } = weeks[week] ?? EMPTY_WEEK;
+  const lastWeek = weeks[moveWeek(week, -1)]?.shifts;
+  const copyFrom = lastPlanned(weeks, week);
   // ?business= arrives from the /start flow, and is remembered from then on
   const [business] = useState(() => new URLSearchParams(location.search).get('business')?.slice(0, 60) || state.business);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [day, setDay] = useState(0); // the day shown on phones
+  const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7); // the day shown on phones
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
   const [chosen, setViewer] = useState('');
@@ -45,22 +44,27 @@ export default function RotaBuilder() {
 
   const update = (next: Partial<Saved>, message = '') => {
     const merged = { ...state, business, ...next };
-    setHistory((past) => [...past.slice(-19), state]);
+    setHistory((past) => [...past.slice(-19), { state, week }]);
     setState(merged);
     save(merged);
     setNote(message);
   };
 
+  const updateWeek = (next: Partial<Week>, message = '', rest: Partial<Saved> = {}) =>
+    update({ ...rest, weeks: { ...weeks, [week]: { shifts, published, ...next } } }, message);
+  const goTo = (next: string) => { setWeek(next); setNote(''); };
+
   const undo = () => {
     const last = history.at(-1);
     if (!last) return;
     setHistory(history.slice(0, -1));
-    setState(last);
-    save(last);
+    setState(last.state);
+    setWeek(last.week); // go back to the week that changed, so the undo can be seen
+    save(last.state);
     setNote('Undid the last change.');
   };
 
-  const warnings = checkRota(shifts, staff);
+  const warnings = checkRota(shifts, staff, lastWeek);
   const flagged = new Set(warnings.filter((w) => w.kind === 'rest' || w.kind === 'clash').flatMap((w) => w.shifts));
   const unpublished = !sameWeek(shifts, published);
   const nameOf = (id: string | null) => staff.find((p) => p.id === id)?.name ?? 'Open shift';
@@ -76,42 +80,48 @@ export default function RotaBuilder() {
     const end = fromTime(draft.end);
     if (!draft.start || !draft.end || end <= start) return setError('The shift must end after it starts. Overnight shifts aren\'t supported in this demo.');
     const shift: BShift = { id: draft.id ?? newId(), day: draft.day, start, end, staff: draft.staff || null };
-    update({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? shift : s)) : [...shifts, shift] }, draft.id ? 'Shift updated.' : 'Shift added.');
+    updateWeek({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? shift : s)) : [...shifts, shift] }, draft.id ? 'Shift updated.' : 'Shift added.');
     shiftDialog.current?.close();
   };
   const remove = () => {
     if (!draft?.id) return;
-    update({ shifts: shifts.filter((s) => s.id !== draft.id) }, 'Shift deleted.');
+    updateWeek({ shifts: shifts.filter((s) => s.id !== draft.id) }, 'Shift deleted.');
     shiftDialog.current?.close();
   };
   const drop = (day: number, who: string) => {
-    if (dragging) update({ shifts: shifts.map((s) => (s.id === dragging ? { ...s, day, staff: who || null } : s)) }, 'Shift moved.');
+    if (dragging) updateWeek({ shifts: shifts.map((s) => (s.id === dragging ? { ...s, day, staff: who || null } : s)) }, 'Shift moved.');
     setDragging(null);
   };
 
-  const publish = () => update({ published: shifts }, 'Published. The phone preview now shows this week.');
-  const reset = () => { update({ staff: STARTER_STAFF, shifts: STARTER_SHIFTS, published: STARTER_SHIFTS }, 'Back to the example week.'); };
+  const publish = () => updateWeek({ published: shifts }, 'Published. The phone preview now shows this week.');
+  const reset = () => { const { staff, weeks } = freshStart(thisWeek()); update({ staff, weeks }, 'Back to the example week.'); setWeek(thisWeek()); };
+  const copyLast = () => {
+    if (copyFrom) updateWeek({ shifts: copyShifts(weeks[copyFrom].shifts, staff) }, `Copied ${weekLabel(copyFrom)}. Staff see it when you publish.`);
+  };
   // Staff tap an open shift on their phone: it's theirs, and everyone sees it straight away
   const take = (id: string) => {
     const next = (list: BShift[]) => list.map((s) => (s.id === id ? { ...s, staff: viewer } : s));
-    update({ shifts: next(shifts), published: next(published) }, `${nameOf(viewer)} took the open shift.`);
+    updateWeek({ shifts: next(shifts), published: next(published) }, `${nameOf(viewer)} took the open shift.`);
   };
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([toCsv(shifts, staff)], { type: 'text/csv;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'rotabee-week.csv' });
+    const url = URL.createObjectURL(new Blob([toCsv(shifts, staff, week)], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `rotabee-${week}.csv` });
     document.body.append(a);
     a.click();
     a.remove();
     // Safari reads the file after the click returns, so the link has to outlive it
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNote('Downloaded rotabee-week.csv.');
+    setNote(`Downloaded rotabee-${week}.csv.`);
   };
 
   const openPaste = () => { setPasteText(''); setParsed(null); pasteDialog.current?.showModal(); };
   const importPaste = () => {
     if (!parsed?.shifts.length) return;
-    update({ staff: parsed.staff, shifts: parsed.shifts }, `Imported ${parsed.shifts.length} shifts for ${parsed.staff.length} people. Publish when you're happy.`);
+    // The spreadsheet's people, plus anyone the other weeks still need
+    const elsewhere = staff.filter((p) => !parsed.staff.some((x) => x.id === p.id)
+      && Object.entries(weeks).some(([k, w]) => k !== week && [...w.shifts, ...w.published].some((s) => s.staff === p.id)));
+    updateWeek({ shifts: parsed.shifts }, `Imported ${parsed.shifts.length} shifts for ${parsed.staff.length} people. Publish when you're happy.`, { staff: [...parsed.staff, ...elsewhere] });
     pasteDialog.current?.close();
   };
 
@@ -129,13 +139,20 @@ export default function RotaBuilder() {
           <p className="text-sm text-muted">Open {clock(OPENING[0])}–{clock(OPENING[1])} every day · tap a shift to change it, or a + to add one</p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap print:hidden">
-          <button type="button" onClick={publish} disabled={!unpublished} className="btn btn-primary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:bg-leaf-soft! disabled:text-leaf-ink! disabled:opacity-100">{unpublished ? 'Publish week' : '✓ Published'}</button>
+          <button type="button" onClick={publish} disabled={!unpublished} className={`btn btn-primary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! ${shifts.length ? 'disabled:bg-leaf-soft! disabled:text-leaf-ink! disabled:opacity-100' : ''}`}>{unpublished || !shifts.length ? 'Publish week' : '✓ Published'}</button>
           <button type="button" onClick={openPaste} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Paste a spreadsheet</button>
           <button type="button" onClick={download} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Download CSV</button>
           <button type="button" onClick={undo} disabled={!history.length} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]! disabled:opacity-50">Undo</button>
           <button type="button" onClick={() => window.print()} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Print</button>
           <button type="button" onClick={reset} className="btn btn-secondary min-h-11 px-3! text-ui leading-tight sm:px-[22px]!">Reset</button>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => goTo(moveWeek(week, -1))} aria-label="Previous week" className="btn btn-secondary size-12 px-0! print:hidden">←</button>
+        <h2 aria-live="polite" className="min-w-52 text-center font-display text-lg font-extrabold tabular-nums print:text-left">{weekLabel(week)}</h2>
+        <button type="button" onClick={() => goTo(moveWeek(week, 1))} aria-label="Next week" className="btn btn-secondary size-12 px-0! print:hidden">→</button>
+        {week !== thisWeek() && <button type="button" onClick={() => goTo(thisWeek())} className="min-h-11 px-2 text-ui font-semibold underline underline-offset-2 print:hidden">This week</button>}
+        {shifts.length > 0 && copyFrom && <button type="button" onClick={copyLast} className="min-h-11 px-2 text-ui font-semibold underline underline-offset-2 print:hidden">Replace with {copyFrom === moveWeek(week, -1) ? 'last week' : weekLabel(copyFrom)}</button>}
       </div>
       <p role="status" className="min-h-6 text-sm font-semibold text-leaf-ink print:hidden">{note}</p>
 
@@ -146,7 +163,7 @@ export default function RotaBuilder() {
             <div role="group" aria-label="Day to show" className="grid grid-cols-7 gap-1">
               {DAY_NAMES.map((d, i) => (
                 <button key={d} type="button" onClick={() => setDay(i)} aria-pressed={day === i} className={`press relative min-h-11 rounded-xl border font-mono text-xs uppercase ${day === i ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-muted'}`}>
-                  {d}
+                  {d}<span className="block tabular-nums">{dateOf(week, i).getDate()}</span>
                   {shifts.some((s) => s.day === i && (!s.staff || flagged.has(s.id))) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-coral"><span className="sr-only">, needs a look</span></span>}
                 </button>
               ))}
@@ -181,7 +198,7 @@ export default function RotaBuilder() {
               <thead>
                 <tr className="border-b border-line">
                   <th scope="col" className="sticky left-0 z-10 w-32 bg-surface p-3 text-left font-semibold"><span className="sr-only">Person</span></th>
-                  {DAY_NAMES.map((d) => <th key={d} scope="col" className="p-2 text-left font-mono text-xs uppercase text-muted">{d}</th>)}
+                  {DAY_NAMES.map((d, i) => <th key={d} scope="col" className="p-2 text-left font-mono text-xs uppercase text-muted">{d} {dateOf(week, i).getDate()}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -227,8 +244,14 @@ export default function RotaBuilder() {
 
           <div className="grid gap-4 md:grid-cols-[1fr_auto] print:hidden">
             <section aria-labelledby="w-title" className="rounded-3xl border border-line bg-surface p-5">
-              <h2 id="w-title" className="font-display text-xl font-extrabold">{warnings.length ? `${warnings.length} to look at before you publish` : 'No problems found'}</h2>
-              {warnings.length > 0 && (
+              <h2 id="w-title" className="font-display text-xl font-extrabold">{!shifts.length ? 'Nothing planned for this week yet' : warnings.length ? `${warnings.length} to look at before you publish` : 'No problems found'}</h2>
+              {!shifts.length && (
+                <div className="mt-3 space-y-3 text-ui">
+                  <p className="text-muted">{copyFrom ? 'Most weeks look like the one before. Copy it, then change what is different.' : 'Tap a + to add the first shift, or paste a spreadsheet.'}</p>
+                  {copyFrom && <button type="button" onClick={copyLast} className="btn btn-primary min-h-11 px-5 text-ui">Copy {weekLabel(copyFrom)}</button>}
+                </div>
+              )}
+              {shifts.length > 0 && warnings.length > 0 && (
                 <ul className="mt-3 space-y-1.5 text-ui">
                   {warnings.map((w) => (
                     <li key={w.kind + w.text} className="flex flex-wrap items-baseline gap-x-2"><span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{WARN_LABEL[w.kind]}</span>{w.text}</li>
@@ -253,8 +276,9 @@ export default function RotaBuilder() {
             <div aria-hidden="true" className="mx-auto mb-3 h-4 w-20 rounded-full bg-ink" />
             <div className="min-h-80 space-y-2.5">
               <p className="font-display text-lg font-extrabold">Hi {nameOf(viewer)}</p>
-              {unpublished && <p className="rounded-xl bg-honey-soft px-3 py-2 text-xs font-semibold text-honey-ink">Changes aren&apos;t published yet, so this is the last published week.</p>}
-              {myWeek.length === 0 && <p className="text-sm text-muted">No shifts this week.</p>}
+              <p className="text-xs text-muted">{weekLabel(week)}</p>
+              {unpublished && <p className="rounded-xl bg-honey-soft px-3 py-2 text-xs font-semibold text-honey-ink">{published.length ? 'Your latest changes aren’t published yet, so staff still see this.' : 'This week isn’t published yet, so staff can’t see it.'}</p>}
+              {myWeek.length === 0 && (published.length > 0 || !unpublished) && <p className="text-sm text-muted">No shifts this week.</p>}
               <ul className="space-y-1.5">
                 {myWeek.map((s) => (
                   <li key={s.id} className="flex justify-between rounded-xl border-2 border-leaf bg-leaf-soft px-3 py-1.5 text-xs">
@@ -290,7 +314,7 @@ export default function RotaBuilder() {
             <div className="grid gap-1.5">
               <label htmlFor="sd-day" className="font-semibold">Day</label>
               <select id="sd-day" value={draft.day} onChange={(e) => setDraft({ ...draft, day: Number(e.target.value) })} className="min-h-11 rounded-xl border border-line-strong bg-paper px-3">
-                {DAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}
+                {DAY_NAMES.map((d, i) => <option key={d} value={i}>{d} {dateOf(week, i).getDate()}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">

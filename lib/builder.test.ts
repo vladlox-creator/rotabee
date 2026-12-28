@@ -17,7 +17,7 @@ test('cost and hours skip open shifts', () => {
 test('odd minutes still give short numbers', () => {
   const s = [shift(0, 7 + 10 / 60, 12), shift(1, 7 + 10 / 60, 12)];
   assert.equal(hoursFor(s, 'a'), 9.67);
-  assert.match(toCsv(s, P), /07:10,12:00,4.83,/);
+  assert.match(toCsv(s, P, '2026-12-28'), /07:10,12:00,4.83,/);
 });
 
 test('warnings: overtime, short rest, double booking, open', () => {
@@ -88,14 +88,14 @@ test('pasting a list, from CSV', () => {
 
 test('a downloaded CSV can be pasted back in', () => {
   const team: Staff[] = [{ id: 'x', name: "O'Neil, Jo", role: 'Chef', rate: 12.5, contract: 40 }, { id: 'y', name: '=Eve "E"', role: 'Bar', rate: 11, contract: 40 }];
-  const r = parsePaste(toCsv([shift(0, 8, 12, 'x'), shift(6, 9.5, 17, 'y')], team), []);
+  const r = parsePaste(toCsv([shift(0, 8, 12, 'x'), shift(6, 9.5, 17, 'y')], team, '2026-12-28'), []);
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.staff.map((s) => [s.name, s.role, s.rate]), [["O'Neil, Jo", 'Chef', 12.5], ['=Eve "E"', 'Bar', 11]]);
   assert.deepEqual(r.shifts.map((s) => [s.day, s.start, s.end]), [[0, 8, 12], [6, 9.5, 17]]);
 });
 
 test('CSV: payroll rows, quoting, no formula injection', () => {
-  assert.equal(toCsv([shift(0, 8, 12), shift(0, 12, 14, null)], P), 'Name,Role,Day,Start,End,Hours,Rate,Pay\r\nAna,Bar,Mon,08:00,12:00,4,10.00,40.00\r\n');
+  assert.equal(toCsv([shift(0, 8, 12), shift(0, 12, 14, null)], P, '2026-12-28'), 'Name,Role,Date,Day,Start,End,Hours,Rate,Pay\r\nAna,Bar,2026-12-28,Mon,08:00,12:00,4,10.00,40.00\r\n');
   assert.equal(csvCell('O"Neil, Jo'), '"O""Neil, Jo"');
   assert.equal(csvCell('=SUM(A1)'), "'=SUM(A1)");
   assert.equal(csvCell(4), '4');
