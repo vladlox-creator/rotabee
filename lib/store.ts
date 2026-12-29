@@ -5,7 +5,7 @@ import path from 'node:path';
 // and the /inbox page shows it.
 // ponytail: one JSON file per kind on local disk; a hosted site needs a real database (e.g. Postgres) instead.
 
-export type Kind = 'subscriptions' | 'messages' | 'bookings' | 'trials';
+export type Kind = 'subscriptions' | 'messages';
 export type Entry = { id: string; at: string } & Record<string, string>;
 
 const DIR = path.join(process.cwd(), '.data');
@@ -29,7 +29,7 @@ export async function addEntry(kind: Kind, data: Record<string, string>) {
 
 export async function clearEntries() {
   await mkdir(DIR, { recursive: true });
-  await Promise.all((['subscriptions', 'messages', 'bookings', 'trials'] as Kind[]).map((k) => writeFile(file(k), '[]')));
+  await Promise.all((['subscriptions', 'messages'] as Kind[]).map((k) => writeFile(file(k), '[]')));
 }
 
 // Opt-in, so any host that doesn't set it keeps /inbox and the test checkout closed

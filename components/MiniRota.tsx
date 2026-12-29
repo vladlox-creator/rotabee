@@ -117,7 +117,7 @@ export default function MiniRota() {
         ) : (
           <p role="status" className={`flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm ${ok ? 'bg-leaf-soft text-leaf-ink' : 'text-muted'}`}>
             {ok ? <span aria-hidden="true">✓</span> : null}
-            {note || 'Tip: try giving Wednesday to Ana and watch her hours.'}
+            {note || 'Nothing moved yet.'}
           </p>
         )}
       </div>

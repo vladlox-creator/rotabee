@@ -1,169 +1,124 @@
+import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import MiniRota from '@/components/MiniRota';
-import CallToAction from '@/components/CallToAction';
 import Faq from '@/components/Faq';
-import SwapDemo from '@/components/SwapDemo';
+import MiniRota from '@/components/MiniRota';
 import { FAQ, PLANS } from '@/lib/content';
 import { money } from '@/lib/money';
+import builderDark from './shots/builder-dark.webp';
+import builderLight from './shots/builder-light.webp';
+import phoneDark from './shots/phone-dark.webp';
+import phoneLight from './shots/phone-light.webp';
 
-const STEPS: [string, string, string][] = [
-  ['Paste your rota', 'Copy last week from your spreadsheet, or snap a photo of the paper one. Rotabee turns it into a template.', 'About 10 min, once'],
-  ['Invite your team', 'Staff get a text with a link to the free app. No passwords to set up, no training day.', 'About 5 min, once'],
-  ['Publish every week', 'Copy the template forward, move what changes, publish. Swaps and sick days are handled in the app.', 'About 10 min a week'],
-];
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
-const AUDIENCES: [string, string, string, string][] = [
-  ['Cafés', 'Open shifts go to everyone free, at once', 'bg-honey-soft', 'cafes'],
-  ['Bakeries', 'One rota across sites, so nobody is booked twice', 'bg-leaf-soft', 'bakeries'],
-  ['Shops', 'Holiday clashes flagged before you approve', 'bg-sunken', 'shops'],
-];
+const link = 'font-semibold text-ink underline underline-offset-4 hover:text-honey-ink';
 
 export default function Home() {
   return (
     <>
-      <section className="sheet-grid border-b border-line">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-14 lg:py-12 md:py-16">
-          <div className="space-y-7">
-            <p className="eyebrow rise">Staff rotas for cafés and small shops</p>
-            <h1 className="rise rise-1 font-display text-[clamp(2.75rem,6vw,4.25rem)] font-extrabold leading-[1.02] tracking-tight">
-              The week&apos;s rota, done in <span className="mark">ten minutes</span>.
-            </h1>
-            <p className="rise rise-2 max-w-xl text-lg leading-relaxed text-muted">
-              Move shifts into place, let staff swap from their phones, and see the labour cost before you publish.
+      <section className="sheet-grid overflow-hidden border-b border-line pt-12 sm:pt-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <h1 className="max-w-4xl font-display text-[clamp(2.6rem,6.5vw,4.75rem)] font-extrabold leading-[1.02] tracking-tight">
+            A staff rota that <span className="mark">tells you what&apos;s wrong</span> with it.
+          </h1>
+          <div className="mt-6 flex flex-col gap-6 pb-10 md:flex-row md:items-end md:justify-between sm:pb-12">
+            <p className="max-w-xl text-lg leading-relaxed text-muted">
+              Rotabee is for cafés and small shops. Put your people on shifts and it adds up the wages, spots the gaps, and says when someone closes at eight and opens at six.
             </p>
-            <div className="rise rise-3 flex flex-wrap items-center gap-3">
-              <Link href="/try" className="btn btn-primary min-h-13 px-7 text-[17px]">Try the builder, no sign-up</Link>
-              <Link href="/start" className="btn btn-secondary">Find the right plan</Link>
+            <div className="shrink-0">
+              <Link href="/try" className="btn btn-primary min-h-14 px-8 text-lg">Try the rota</Link>
+              <p className="mt-2 text-sm text-muted">Opens straight away. No account.</p>
             </div>
-            <ul className="rise rise-3 flex flex-wrap gap-x-5 gap-y-2 text-ui font-medium" aria-label="Plan details">
-              {['14-day trial, no card', 'From £9 a month', 'No contract', 'Staff use it free'].map((t) => (
-                <li key={t} className="flex items-center gap-2"><span className="grid size-5 place-items-center rounded-full bg-leaf-soft text-xs text-leaf-ink" aria-hidden="true">✓</span>{t}</li>
-              ))}
-            </ul>
-            <p className="rise rise-3 hidden text-sm text-muted lg:block">Have a go: select a shift on the right and hand it to someone else.</p>
           </div>
-          <div className="rise rise-2"><MiniRota /></div>
+          {/* The real builder, not a drawing of it. Phones get the small rota below instead, which fits. */}
+          <Link href="/try" className="-mb-px hidden rounded-t-[28px] border border-b-0 border-line bg-paper p-4 pb-0 shadow-card sm:block lg:p-6 lg:pb-0">
+            <Shot light={builderLight} dark={builderDark} alt="The Rotabee builder: a week of shifts for five people, the cost of each day, and one person's phone beside it" sizes="(min-width: 1200px) 1100px, 94vw" />
+          </Link>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl space-y-6 md:space-y-8 px-4 py-12 md:py-16 sm:px-6">
-        <div className="max-w-2xl space-y-3">
-          <p className="eyebrow">What it does</p>
-          <h2 className="font-display text-4xl font-extrabold tracking-tight">Less time on the rota. Fewer texts about it.</h2>
+      <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-14 sm:px-6 md:py-24 lg:grid-cols-[0.8fr_1fr] lg:gap-20">
+        <div className="space-y-4">
+          <h2 className="font-display text-4xl font-extrabold tracking-tight">Sam can&apos;t do Wednesday. Can Ana?</h2>
+          <p className="text-lg text-muted">Tap Sam&apos;s Wednesday shift and give it to Ana. She can, but it puts her over her 32 hours and the week costs £12 more. You find that out now, not on payday.</p>
         </div>
-        {/* Subgrid rows: pictures, titles and text line up across the three cards */}
-        <div className="grid gap-x-5 gap-y-3 md:grid-cols-3 md:gap-y-8 md:grid-rows-[auto_auto_1fr]">
-          <Feature wide title="Build the week from a template" text="Last week's pattern is the starting point. Move only what changes, then publish to everyone's phone.">
-            <div className="space-y-1.5 font-mono text-xs">
-              {['Mon 07–15', 'Tue 07–15', 'Wed 11–19'].map((t, i) => (
-                <div key={t} className={`rounded-lg border-2 px-2.5 py-1.5 ${i === 2 ? 'border-leaf bg-leaf-soft' : 'border-honey bg-honey-soft'}`}>{t}</div>
-              ))}
-            </div>
-          </Feature>
-          <Feature title="Staff swap shifts themselves" text="Sam asks, Ana accepts, you approve with one tap. The rota updates and nobody needs the group chat.">
-            <SwapDemo />
-          </Feature>
-          <Feature wide title="See the cost before you publish" text="Hours and wages add up as you build. Overtime and gaps are flagged before they cost you.">
-            <div className="space-y-2 font-mono text-xs tabular-nums">
-              <Bar label="Ana" value={30} />
-              <Bar label="Sam" value={22} />
-              <Bar label="Joe" value={36} over />
-            </div>
-          </Feature>
-        </div>
+        <MiniRota />
       </section>
 
-      {/* The three steps really happen in this order, so they're numbered and joined */}
       <section className="border-y border-line bg-surface">
-        <div className="mx-auto max-w-6xl space-y-6 md:space-y-8 px-4 py-12 md:py-16 sm:px-6">
-          <div className="max-w-2xl space-y-3">
-            <p className="eyebrow">How it works</p>
-            <h2 className="font-display text-4xl font-extrabold tracking-tight">From spreadsheet to phones in an evening</h2>
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 md:py-24 lg:grid-cols-[1fr_300px] lg:gap-20">
+          <div>
+            <h2 className="font-display text-4xl font-extrabold tracking-tight">An ordinary week with it</h2>
+            <ol className="mt-10 space-y-10 border-l-2 border-honey pl-6 sm:pl-8">
+              <Moment when="Thursday, after lunch" title="You copy last week">
+                <p>Most weeks look like the one before, so you start there and change the two or three shifts that are different. The first time, you can paste your spreadsheet in.</p>
+              </Moment>
+              <Moment when="Two minutes later" title="It reads the week back to you">
+                <ul className="space-y-2">
+                  {[['Overtime', 'Sam is on 32h, over a 30h contract'], ['Short rest', 'Joe has 10h rest between Fri 13:00–20:00 and Sat 06:00–13:00'], ['Gap', 'Wed 16:00–20:00 has nobody on']].map(([kind, text]) => (
+                    <li key={kind} className="flex flex-wrap items-baseline gap-x-2 text-ink"><span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{kind}</span>{text}</li>
+                  ))}
+                </ul>
+              </Moment>
+              <Moment when="Before you go home" title="You publish">
+                <p>Everyone sees their own shifts. Until you press Publish they still see the last version, so you can move things around without worrying anybody.</p>
+              </Moment>
+              <Moment when="Saturday, 6am" title="Joe is ill">
+                <p>You make his shift an open one. Whoever is free taps <strong className="text-ink">Take this shift</strong>, and it&apos;s theirs on everybody&apos;s rota.</p>
+              </Moment>
+            </ol>
           </div>
-          <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
-            {STEPS.map(([t, d, time], i) => (
-              <li key={t} className="reveal flex gap-4 rounded-2xl border border-line bg-paper p-5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-honey font-display text-lg font-extrabold text-on-honey">{i + 1}</span>
-                <div className="space-y-1">
-                  <h3 className="font-display text-lg font-extrabold leading-snug">{t}</h3>
-                  <p className="text-ui text-muted">{d}</p>
-                  <p className="font-mono text-xs tabular-nums text-muted">{time}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <figure className="mx-auto w-full max-w-[280px] self-center">
+            <Shot light={phoneLight} dark={phoneDark} alt="Ana's phone: her five shifts, and an open Sunday shift with a button to take it" sizes="280px" />
+            <figcaption className="mt-3 text-center text-sm text-muted">What Ana sees</figcaption>
+          </figure>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl space-y-6 md:space-y-8 px-4 py-12 md:py-16 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl space-y-3">
-            <p className="eyebrow">Built for</p>
-            <h2 className="font-display text-4xl font-extrabold tracking-tight">Small teams with long opening hours</h2>
-          </div>
-          <Link href="/features" className="inline-flex min-h-11 items-center gap-1 font-semibold underline-offset-4 hover:text-honey-ink hover:underline">All features <span aria-hidden="true">→</span></Link>
-        </div>
-        <ul className="grid gap-3 md:grid-cols-3 md:gap-5">
-          {AUDIENCES.map(([t, benefit, bg, slug]) => (
-            <li key={t} className="reveal">
-              <Link href={`/for/${slug}`} className={`group block h-full rounded-2xl border border-transparent p-5 transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong ${bg}`}>
-                <span className="flex items-center justify-between gap-2 font-display text-xl font-extrabold">{t} <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">→</span></span>
-                <span className="mt-1 block text-ui text-muted">{benefit}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <section id="spreadsheet" className="mx-auto max-w-3xl scroll-mt-28 space-y-5 px-4 py-14 text-lg sm:px-6 md:py-24">
+        <h2 className="font-display text-4xl font-extrabold tracking-tight">If your spreadsheet works, keep it</h2>
+        <p className="text-muted">Three people on the same hours every week don&apos;t need an app. A spreadsheet is free, and you already know how to use it.</p>
+        <p className="text-muted">Rotabee starts to earn its place when people swap and call in sick, when you only learn about overtime from the payroll, or when the staff keep asking what time they start tomorrow.</p>
       </section>
 
-      <section className="mx-auto max-w-6xl space-y-8 px-4 py-12 md:py-16 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="font-display text-4xl font-extrabold tracking-tight">Simple pricing, no per-person fees</h2>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center gap-1 font-semibold underline-offset-4 hover:text-honey-ink hover:underline">Compare plans <span aria-hidden="true">→</span></Link>
-        </div>
-        <ul className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-          {PLANS.map((p) => (
-            <li key={p.id} className="reveal grid grid-cols-[1fr_auto] items-center gap-x-3 rounded-2xl border border-line bg-surface p-4 sm:block sm:p-5">
-              <p className="font-display text-xl font-extrabold">{p.name}</p>
-              <p className="font-display text-2xl font-extrabold tabular-nums sm:mt-1 sm:text-3xl">{p.price === null ? 'Custom' : <>{money(p.price)}<span className="font-sans text-sm font-medium text-muted">/mo</span></>}</p>
-              <p className="col-span-2 mt-1 text-sm text-muted sm:mt-2">{p.sites} · {p.staff}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section id="faq" className="scroll-mt-28 border-t border-line bg-surface">
-        <div className="mx-auto max-w-3xl space-y-8 px-4 py-12 md:py-16 sm:px-6">
-          <div className="space-y-3 text-center">
-            <h2 className="font-display text-4xl font-extrabold tracking-tight">Questions owners ask</h2>
-            <p className="text-muted">Something else? <Link href="/contact" className="font-semibold text-ink underline underline-offset-2">Ask us</Link>.</p>
-          </div>
-          <Faq items={FAQ} schema />
+      <section className="bg-honey-soft">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between md:py-14">
+          <p className="max-w-3xl font-display text-2xl font-extrabold leading-snug tracking-tight sm:text-3xl">
+            {money(PLANS[0].price)} a month for one place, {money(PLANS[1].price)} for up to three. Your staff don&apos;t pay anything.
+          </p>
+          <Link href="/pricing" className={`inline-flex min-h-11 shrink-0 items-center ${link}`}>What you get for that</Link>
         </div>
       </section>
 
-      <CallToAction />
+      <section id="faq" className="mx-auto grid max-w-6xl scroll-mt-28 gap-6 px-4 py-14 sm:px-6 md:py-24 lg:grid-cols-[0.6fr_1fr] lg:gap-20">
+        <div className="space-y-3">
+          <h2 className="font-display text-4xl font-extrabold tracking-tight">Before you ask</h2>
+          <p className="text-muted">Something else? <Link href="/contact" className={link}>Write to us</Link>.</p>
+        </div>
+        <Faq items={FAQ} schema />
+      </section>
     </>
   );
 }
 
-function Feature({ title, text, wide, children }: { title: string; text: string; wide?: boolean; children: React.ReactNode }) {
+// One picture per theme. The hidden one is never downloaded, because it's lazy.
+function Shot({ light, dark, alt, sizes }: { light: typeof builderLight; dark: typeof builderLight; alt: string; sizes: string }) {
   return (
-    <article className="reveal grid gap-3 rounded-2xl border border-line bg-surface p-5 md:row-span-3 md:grid-rows-subgrid md:gap-4 md:rounded-3xl md:p-6">
-      <div className={`${wide ? 'hidden md:grid' : 'grid'} content-center rounded-2xl bg-sunken p-4 md:min-h-36`}>{children}</div>
-      <h3 className="font-display text-xl font-extrabold">{title}</h3>
-      <p className="text-muted">{text}</p>
-    </article>
+    <>
+      <Image src={light} alt={alt} sizes={sizes} className="if-light h-auto w-full" />
+      <Image src={dark} alt={alt} sizes={sizes} className="if-dark h-auto w-full" />
+    </>
   );
 }
 
-function Bar({ label, value, over }: { label: string; value: number; over?: boolean }) {
+function Moment({ when, title, children }: { when: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[32px_1fr_36px] items-center gap-2">
-      <span>{label}</span>
-      <span className="h-2.5 overflow-hidden rounded-full bg-surface">
-        <span className={`bar-grow block h-full rounded-full ${over ? 'bg-coral' : 'bg-leaf'}`} style={{ width: `${(value / 40) * 100}%` }} />
-      </span>
-      <span className={over ? 'text-coral' : ''}>{value}h</span>
-    </div>
+    <li className="relative">
+      <span aria-hidden="true" className="absolute -left-[33px] top-1.5 size-4 rounded-full border-4 border-surface bg-honey sm:-left-[41px]" />
+      <p className="text-sm font-semibold text-honey-ink">{when}</p>
+      <h3 className="font-display text-2xl font-extrabold tracking-tight">{title}</h3>
+      <div className="mt-2 max-w-xl text-muted">{children}</div>
+    </li>
   );
 }

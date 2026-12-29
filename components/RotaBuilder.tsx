@@ -31,7 +31,7 @@ export default function RotaBuilder() {
   const { shifts, published } = weeks[week] ?? EMPTY_WEEK;
   const lastWeek = weeks[moveWeek(week, -1)]?.shifts;
   const copyFrom = lastPlanned(weeks, week);
-  // ?business= arrives from the /start flow, and is remembered from then on
+  // ?business= arrives from the checkout, and is remembered from then on
   const [business] = useState(() => new URLSearchParams(location.search).get('business')?.slice(0, 60) || state.business);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [day, setDay] = useState(() => (new Date().getDay() + 6) % 7); // the day shown on phones

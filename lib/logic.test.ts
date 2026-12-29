@@ -5,7 +5,6 @@ import { createHmac } from 'node:crypto';
 import { SHIFTS, PEOPLE, hours, weekCost, moveShift, movedIds } from './rota.ts';
 import { verifyStripeSignature } from './stripe.ts';
 import { checkContact } from './contact.ts';
-import { savings, planFor } from './savings.ts';
 import { money } from './money.ts';
 
 test('moving a shift moves its hours and cost', () => {
@@ -36,25 +35,11 @@ test('contact form checks', () => {
   assert.ok(checkContact({ ...ok, message: 'hi' }).message);
 });
 
-test('savings: plan choice and yearly numbers', () => {
-  assert.equal(planFor(6, 1).name, 'Solo');
-  assert.equal(planFor(9, 1).name, 'Team');
-  assert.equal(planFor(20, 4).monthly, null);
-  // 3h a week, 40% saved -> 1.2h a week -> 62.4h a year
-  const r = savings({ staff: 6, sites: 1, rotaHours: 3, percent: 40, hourValue: 20, overtimeHours: 4, overtimeCut: 40, wage: 12 });
-  assert.equal(r.hoursSaved, 62);
-  assert.equal(r.overtimeSaved, Math.round(4 * 0.4 * 12 * 1.5 * 52));
-  assert.equal(r.planCost, 108);
-  assert.equal(r.net, Math.round(3 * 0.4 * 52 * 20 + 4 * 0.4 * 12 * 1.5 * 52 - 108));
-});
-
 test('rota: moved shifts are tracked and moving back clears them', () => {
   const once = moveShift(SHIFTS, 'wed', 0);
   assert.deepEqual([...movedIds(SHIFTS, once)], ['wed']);
   assert.equal(weekCost(once, PEOPLE) - weekCost(SHIFTS, PEOPLE), 8 * (14.5 - 13));
   assert.equal(movedIds(SHIFTS, moveShift(once, 'wed', 1)).size, 0);
-  // The manager preview's swap: Ana's Tuesday to Sam saves 8h x the rate difference
-  assert.equal(weekCost(moveShift(SHIFTS, 'tue', 1), PEOPLE) - weekCost(SHIFTS, PEOPLE), -12);
 });
 
 test('money is in pounds', () => {

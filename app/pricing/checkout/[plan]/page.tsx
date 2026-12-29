@@ -10,14 +10,14 @@ export const metadata: Metadata = { title: 'Test checkout', robots: { index: fal
 
 // Both paid plans are prerendered, so waiting for params costs nothing
 export const instant = false;
-export const generateStaticParams = () => PLANS.filter((p) => p.price !== null).map((p) => ({ plan: p.id }));
+export const generateStaticParams = () => PLANS.map((p) => ({ plan: p.id }));
 
 const input = 'w-full rounded-xl border border-line-strong bg-paper px-4 py-3 text-base outline-none transition-colors focus:border-honey';
 
 // Stands in for Stripe while testing on this computer. It never asks for card details.
 export default async function TestCheckout({ params }: PageProps<'/pricing/checkout/[plan]'>) {
   const { plan: id } = await params;
-  const plan = PLANS.find((p) => p.id === id && p.price !== null);
+  const plan = PLANS.find((p) => p.id === id);
   if (!plan || !LOCAL_MODE) notFound();
 
   return (
@@ -25,9 +25,9 @@ export default async function TestCheckout({ params }: PageProps<'/pricing/check
       <aside className="space-y-5 rounded-3xl bg-strong p-7 text-on-strong">
         <p className="eyebrow eyebrow-dark">Your plan</p>
         <h1 className="font-display text-3xl font-extrabold">Rotabee {plan.name}</h1>
-        <p className="font-display text-5xl font-extrabold tabular-nums">{money(plan.price!)}<span className="font-sans text-base font-medium text-on-strong/70">/month</span></p>
+        <p className="font-display text-5xl font-extrabold tabular-nums">{money(plan.price)}<span className="font-sans text-base font-medium text-on-strong/70">/month</span></p>
         <ul className="space-y-2 text-on-strong/85">
-          {[`${plan.sites}, ${plan.staff.toLowerCase()}`, ...plan.features].map((f) => (
+          {[plan.sites, plan.staff].map((f) => (
             <li key={f} className="flex gap-2"><span className="text-honey" aria-hidden="true">✓</span>{f}</li>
           ))}
         </ul>

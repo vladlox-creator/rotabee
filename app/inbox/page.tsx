@@ -9,9 +9,7 @@ export const metadata: Metadata = { title: 'Inbox', robots: { index: false } };
 export const instant = false;
 
 const SECTIONS: { kind: Kind; title: string; empty: string; fields: [string, string][] }[] = [
-  { kind: 'trials', title: 'Free trials', empty: 'Go through the Start free steps.', fields: [['plan', 'Plan'], ['business', 'Business'], ['sites', 'Sites'], ['staff', 'Staff']] },
   { kind: 'subscriptions', title: 'Test subscriptions', empty: 'Start a plan on the Pricing page.', fields: [['plan', 'Plan'], ['price', 'Price'], ['business', 'Business'], ['email', 'Email']] },
-  { kind: 'bookings', title: 'Demo bookings', empty: 'Book a time on the Book a demo page.', fields: [['when', 'When'], ['name', 'Name'], ['email', 'Email']] },
   { kind: 'messages', title: 'Contact messages', empty: 'Send a message from the Contact page.', fields: [['name', 'Name'], ['email', 'Email'], ['business', 'Business'], ['message', 'Message']] },
 ];
 
@@ -32,7 +30,7 @@ export default async function Inbox() {
         <div className="space-y-3">
           <p className="eyebrow">Local test mode</p>
           <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight">Inbox</h1>
-          <p className="max-w-xl text-lg text-muted">Stripe, email and Cal.com aren&apos;t connected on this computer, so what they would have received lands here. It&apos;s saved in <code className="font-mono text-base">.data/</code> and never leaves this machine.</p>
+          <p className="max-w-xl text-lg text-muted">Stripe and email aren&apos;t connected on this computer, so what they would have received lands here. It&apos;s saved in <code className="font-mono text-base">.data/</code> and never leaves this machine.</p>
         </div>
         <form action={clearAll}><button className="btn btn-secondary">Clear all</button></form>
       </header>
