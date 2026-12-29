@@ -18,6 +18,8 @@ const fromTime = (t: string) => { const [h, m] = t.split(':').map(Number); retur
 const sameWeek = (a: BShift[], b: BShift[]) => JSON.stringify(a) === JSON.stringify(b);
 // Actions used now and then look like links, so Publish is the one that stands out
 const QUIET = 'min-h-11 px-2 text-ui font-semibold underline underline-offset-2 aria-disabled:cursor-default aria-disabled:no-underline aria-disabled:opacity-50 print:hidden';
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const foundText = (p: Parsed) => `${count(p.shifts.length, 'shift', 'shifts')} for ${count(p.staff.length, 'person', 'people')}`;
 const WARN_LABEL = { over: 'Overtime', rest: 'Short rest', clash: 'Double booked', off: 'Day off', gap: 'Gap', open: 'Open shift' };
 
 // A new shift can go on several days at once; an existing one is always on one
@@ -126,10 +128,9 @@ export default function RotaBuilder() {
   const openPaste = () => { setPasteText(''); setParsed(null); pasteDialog.current?.showModal(); };
   const importPaste = () => {
     if (!parsed?.shifts.length) return;
-    // The spreadsheet's people, plus anyone the other weeks still need
-    const elsewhere = staff.filter((p) => !parsed.staff.some((x) => x.id === p.id)
-      && Object.entries(weeks).some(([k, w]) => k !== week && [...w.shifts, ...w.published].some((s) => s.staff === p.id)));
-    updateWeek({ shifts: parsed.shifts }, `Imported ${parsed.shifts.length} shifts for ${parsed.staff.length} people. Publish when you're happy.`, { staff: [...parsed.staff, ...elsewhere] });
+    // People who aren't in the spreadsheet stay in the team: they may just be off this week
+    const added = parsed.staff.filter((p) => !staff.some((x) => x.id === p.id));
+    updateWeek({ shifts: parsed.shifts }, `Imported ${foundText(parsed)}.${added.length ? ` New in the team: ${added.map((p) => p.name).join(', ')}.` : ''} Publish when you're happy.`, { staff: [...staff, ...added] });
     pasteDialog.current?.close();
   };
 
@@ -380,7 +381,7 @@ export default function RotaBuilder() {
           <button type="button" onClick={() => { setPasteText(EXAMPLE_PASTE); setParsed(parsePaste(EXAMPLE_PASTE, staff)); }} className="min-h-11 text-ui font-semibold underline underline-offset-2">Use an example</button>
           {parsed && (
             <div className="space-y-2 rounded-2xl bg-sunken p-4 text-ui" role="status">
-              <p className="font-semibold">Found {parsed.shifts.length} shifts for {parsed.staff.length} {parsed.staff.length === 1 ? 'person' : 'people'}.</p>
+              <p className="font-semibold">Found {foundText(parsed)}.</p>
               {parsed.problems.length > 0 && (
                 <ul className="space-y-1 text-coral">{parsed.problems.slice(0, 5).map((p) => <li key={p}>{p}</li>)}</ul>
               )}
