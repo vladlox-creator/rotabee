@@ -94,6 +94,11 @@ export default function RotaBuilder() {
   const addAt = (day: number, who: string) => openShift({ id: null, days: [day], start: '09:00', end: '17:00', staff: who });
   const edit = (s: BShift) => openShift({ id: s.id, days: [s.day], start: clock(s.start), end: clock(s.end % 24), staff: s.staff ?? '' });
 
+  // Closing puts the focus back on the shift. If the shift is about to leave that cell, its "+" gets the focus instead.
+  const closeShift = (leaves: boolean) => {
+    shiftDialog.current?.close();
+    if (leaves) document.activeElement?.parentElement?.querySelector<HTMLElement>('button:last-of-type')?.focus();
+  };
   const saveDraft = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
@@ -103,15 +108,17 @@ export default function RotaBuilder() {
     if (!draft.days.length) return setError('Pick at least one day.');
     const made: BShift[] = draft.days.map((day) => ({ id: draft.id ?? newId(), day, start, end, staff: draft.staff || null }));
     updateWeek({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? made[0] : s)) : [...shifts, ...made] }, draft.id ? 'Shift updated.' : made.length > 1 ? `${made.length} shifts added.` : 'Shift added.');
-    shiftDialog.current?.close();
+    const before = shifts.find((s) => s.id === draft.id);
+    closeShift(Boolean(before) && (before!.day !== made[0].day || before!.staff !== made[0].staff));
   };
   const remove = () => {
     if (!draft?.id) return;
     updateWeek({ shifts: shifts.filter((s) => s.id !== draft.id) }, 'Shift deleted.');
-    shiftDialog.current?.close();
+    closeShift(true);
   };
   const drop = (day: number, who: string) => {
-    if (dragging) updateWeek({ shifts: shifts.map((s) => (s.id === dragging ? { ...s, day, staff: who || null } : s)) }, 'Shift moved.');
+    const s = shifts.find((x) => x.id === dragging);
+    if (s && (s.day !== day || (s.staff ?? '') !== who)) updateWeek({ shifts: shifts.map((x) => (x === s ? { ...s, day, staff: who || null } : x)) }, 'Shift moved.');
     setDragging(null);
   };
 
@@ -159,7 +166,7 @@ export default function RotaBuilder() {
         <div>
           <p className="font-display text-2xl font-extrabold">{business || 'Example café'}</p>
           {/* The hint makes way for the last action's message, so neither needs a line of its own */}
-          <div className="min-h-10 text-sm sm:min-h-5">
+          <div className="min-h-10 text-sm wrap-anywhere sm:min-h-5">
             <p role="status" className="font-semibold text-leaf-ink print:hidden">{note}</p>
             <p className={`text-muted ${note ? 'hidden print:block' : ''}`}>Open {clock(OPENING[0])}–{clock(OPENING[1])} every day · tap a shift to change it, or a + to add one</p>
           </div>
@@ -201,7 +208,7 @@ export default function RotaBuilder() {
             <ul className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface text-sm">
               {rows.map(({ id, p }) => (
                 <li key={id || 'open'} className="flex items-start gap-3 p-3">
-                  <div className="w-24 shrink-0">
+                  <div className="w-24 shrink-0 wrap-anywhere">
                     <span className="block font-semibold">{p ? p.name : 'Open shifts'}</span>
                     {p && <span className="block text-xs text-muted">{p.role}</span>}
                     {p && <span className={`font-mono text-xs tabular-nums ${hoursFor(shifts, p.id) > p.contract ? 'font-semibold text-coral' : 'text-muted'}`}>{hoursFor(shifts, p.id)}/{p.contract}h</span>}
@@ -234,7 +241,7 @@ export default function RotaBuilder() {
               <tbody>
                 {rows.map(({ id, p }) => (
                   <tr key={id || 'open'} className="border-b border-line last:border-0">
-                    <th scope="row" className="sticky left-0 z-10 bg-surface p-3 text-left align-top font-normal">
+                    <th scope="row" className="sticky left-0 z-10 bg-surface p-3 text-left align-top font-normal wrap-anywhere">
                       <span className="block font-semibold">{p ? p.name : 'Open shifts'}</span>
                       {p && <span className="block text-xs text-muted">{p.role}</span>}
                       {p && <span className={`font-mono text-xs tabular-nums ${hoursFor(shifts, p.id) > p.contract ? 'font-semibold text-coral' : 'text-muted'}`}>{hoursFor(shifts, p.id)}/{p.contract}h</span>}
@@ -284,7 +291,7 @@ export default function RotaBuilder() {
               {shifts.length > 0 && warnings.length > 0 && (
                 <ul className="mt-3 space-y-1.5 text-ui">
                   {warnings.map((w) => (
-                    <li key={w.kind + w.text} className="flex flex-wrap items-baseline gap-x-2"><span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{WARN_LABEL[w.kind]}</span>{w.text}</li>
+                    <li key={w.kind + w.text} className="flex flex-wrap items-baseline gap-x-2"><span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-bold">{WARN_LABEL[w.kind]}</span><span className="min-w-0 wrap-anywhere">{w.text}</span></li>
                   ))}
                 </ul>
               )}
@@ -304,7 +311,7 @@ export default function RotaBuilder() {
           </select>
           <div className="rounded-[40px] border-[10px] border-ink bg-paper p-4 shadow-card">
             <div aria-hidden="true" className="mx-auto mb-3 h-4 w-20 rounded-full bg-ink" />
-            <div className="min-h-80 space-y-2.5">
+            <div className="min-h-80 space-y-2.5 wrap-anywhere">
               <p className="font-display text-lg font-extrabold">Hi {nameOf(viewer)}</p>
               <p className="text-xs text-muted">{weekLabel(week)}</p>
               {unpublished && <p className="rounded-xl bg-honey-soft px-3 py-2 text-xs font-semibold text-honey-ink">{published.length ? 'Your latest changes aren’t published yet, so staff still see this.' : 'This week isn’t published yet, so staff can’t see it.'}</p>}

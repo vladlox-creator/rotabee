@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { money as pounds } from '@/lib/money';
 import { CONTRACT_HOURS, DAYS, PEOPLE, SHIFTS, hours, movedIds, moveShift, pad, weekCost, type Shift } from '@/lib/rota';
 
@@ -22,23 +23,30 @@ export default function MiniRota() {
   const delta = cost - weekCost(SHIFTS, PEOPLE);
   const pick = shifts.find((s) => s.id === selected);
 
+  // The button that was pressed goes away, so keyboard users continue from the shift itself
+  const update = (id: string, change: () => void) => {
+    flushSync(change);
+    document.getElementById(`mini-${id}`)?.focus({ preventScroll: true });
+  };
   const give = (id: string, who: number) => {
     const s = shifts.find((x) => x.id === id)!;
     if (s.who === who) return;
     const next = moveShift(shifts, id, who);
     const h = hours(next, who);
     const extra = weekCost(next, PEOPLE) - weekCost(shifts, PEOPLE);
-    setShifts(next);
-    setSelected(null);
-    setOk(true);
-    setNote(`${label(s)} moved to ${PEOPLE[who].name}. ${PEOPLE[who].name} is now on ${h}h${h > CONTRACT_HOURS ? `, over the ${CONTRACT_HOURS}h contract` : ''}. Cost ${extra >= 0 ? '+' : '−'}${money(Math.abs(extra))}.`);
+    update(id, () => {
+      setShifts(next);
+      setSelected(null);
+      setOk(true);
+      setNote(`${label(s)} moved to ${PEOPLE[who].name}. ${PEOPLE[who].name} is now on ${h}h${h > CONTRACT_HOURS ? `, over the ${CONTRACT_HOURS}h contract` : ''}. Cost ${extra >= 0 ? '+' : '−'}${money(Math.abs(extra))}.`);
+    });
   };
   const reset = () => { setShifts(SHIFTS); setSelected(null); setOk(false); setNote('Rota reset to the original week.'); };
 
   return (
     <div
       className="rounded-[28px] border border-line bg-surface p-3 shadow-card sm:p-5"
-      onKeyDown={(e) => { if (e.key === 'Escape' && selected) { setSelected(null); setOk(false); setNote('Selection cancelled.'); } }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && selected) update(selected, () => { setSelected(null); setOk(false); setNote('Selection cancelled.'); }); }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-3">
         <div>
@@ -79,6 +87,7 @@ export default function MiniRota() {
                     {shift.who === who ? (
                       <button
                         type="button"
+                        id={`mini-${shift.id}`}
                         draggable
                         onDragStart={() => { setDragging(shift.id); setSelected(shift.id); }}
                         onDragEnd={() => { setDragging(null); setSelected(null); }}
@@ -111,7 +120,7 @@ export default function MiniRota() {
             <p className="text-sm"><span className="font-semibold">{label(pick)}</span> · {PEOPLE[pick.who].name}</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => give(pick.id, 1 - pick.who)} className="btn btn-primary min-h-10 px-4 text-sm">Give to {PEOPLE[1 - pick.who].name}</button>
-              <button type="button" onClick={() => setSelected(null)} className="btn btn-secondary min-h-10 px-4 text-sm">Cancel</button>
+              <button type="button" onClick={() => update(pick.id, () => setSelected(null))} className="btn btn-secondary min-h-10 px-4 text-sm">Cancel</button>
             </div>
           </div>
         ) : (
