@@ -65,6 +65,10 @@ test('reading times', () => {
   assert.deepEqual(parseRange('9-5'), [9, 17]);
   assert.deepEqual(parseRange('9-5pm'), [9, 17]);
   assert.deepEqual(parseRange('1-5pm'), [13, 17]); // not one in the morning
+  assert.deepEqual(parseRange('9am-5'), [9, 17]);
+  assert.deepEqual(parseRange('4pm-8'), [16, 20]);
+  assert.deepEqual(parseRange('0700-1530'), [7, 15.5]);
+  assert.equal(parseRange('9pm-5'), null); // overnight
   assert.equal(parseRange('7:75-9'), null);
   assert.deepEqual(parseRange('12pm-1pm'), [12, 13]);
   assert.equal(parseRange('22-6'), null); // overnight
@@ -78,6 +82,15 @@ test('pasting a grid: known people keep their rate, bad cells are flagged', () =
   assert.equal(r.staff[0].id, 'a');
   assert.deepEqual(r.shifts.map((s) => [s.day, s.start, s.end]), [[0, 7, 15], [1, 8, 12], [1, 14, 18]]);
   assert.deepEqual(r.problems, ['Row 3, Mon: couldn\'t read "banana"']);
+});
+
+test('days with dates in the header', () => {
+  for (const [mon, tue] of [['Mon 28', 'Tue 29'], ['Mon 28/12', 'Tue 29/12'], ['Monday, 28 Dec', 'Tuesday, 29 Dec'], ['28/12 Mon', '29/12 Tue'], ['Mon 28th', 'Tue (29)']]) {
+    const r = parsePaste(`Name\t${mon}\t${tue}\nAna\t7-15\t\nSun Li\t\t8-12`, P);
+    assert.deepEqual(r.problems, [], mon);
+    assert.deepEqual(r.shifts.map((s) => [s.day, s.start, s.end]), [[0, 7, 15], [1, 8, 12]], mon);
+    assert.deepEqual(r.staff.map((p) => p.name), ['Ana', 'Sun Li']);
+  }
 });
 
 test('a CSV grid with an empty corner and empty cells', () => {
