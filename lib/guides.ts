@@ -7,7 +7,6 @@ export type Guide = {
   description: string;
   tag: 'Rotas' | 'Staff' | 'Rules';
   date: string; // ISO
-  author: string;
   takeaways: string[];
   sections: { heading: string; body: Block[] }[];
 };
@@ -19,7 +18,6 @@ export const GUIDES: Guide[] = [
     description: 'Five rules that stop the same people always getting Saturdays, and a weekly routine that takes ten minutes.',
     tag: 'Rotas',
     date: '2026-10-12',
-    author: 'Maya Chen',
     takeaways: ['Start from a template, not a blank week', 'Rotate the unpopular shifts on purpose', 'Publish at the same time every week'],
     sections: [
       { heading: 'Why fairness matters more than you think', body: [
@@ -44,7 +42,6 @@ export const GUIDES: Guide[] = [
     description: 'A simple plan for the 6am "I can\'t come in" message: who to ask, in what order, and how to keep it fair.',
     tag: 'Staff',
     date: '2026-09-28',
-    author: 'Maya Chen',
     takeaways: ['Decide the order of who to ask before anyone is sick', 'Offer the shift to everyone qualified at once', 'Track who covers, and thank them on the rota'],
     sections: [
       { heading: 'Plan before the message arrives', body: [
@@ -68,7 +65,6 @@ export const GUIDES: Guide[] = [
     description: 'The rest rules that trip up small rotas most often, explained simply, with examples of rotas that break them.',
     tag: 'Rules',
     date: '2026-09-09',
-    author: 'Maya Chen',
     takeaways: ['Check the gap between a close and the next open', 'Longer shifts need a break built in', 'Under-18s have stricter rules'],
     sections: [
       { heading: 'Before you start', body: [
