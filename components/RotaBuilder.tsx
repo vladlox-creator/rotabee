@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DAY_NAMES, EXAMPLE_PASTE, OPENING, checkRota, clock, dayCost, hoursFor, isBusy, newId, parsePaste, short, toCsv, weekCost, type BShift, type Parsed } from '@/lib/builder';
 import TeamDialog from './TeamDialog';
 import { money } from '@/lib/money';
@@ -49,6 +49,19 @@ export default function RotaBuilder() {
   const pasteDialog = useRef<HTMLDialogElement>(null);
   const teamDialog = useRef<HTMLDialogElement>(null);
   const [teamOpens, setTeamOpens] = useState(0); // a new number gives the form a fresh copy of the team
+
+  // Saved in another tab: show it here too, or the next change here would undo it.
+  // The undo steps are from before that change, so they go.
+  useEffect(() => {
+    const sync = (e: StorageEvent) => {
+      if (e.key !== KEY) return;
+      setState(load());
+      setHistory([]);
+      setNote('Updated from another tab.');
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
 
   const update = (next: Partial<Saved>, message = '') => {
     const merged = { ...state, business, ...next };
