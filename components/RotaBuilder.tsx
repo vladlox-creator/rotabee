@@ -260,7 +260,7 @@ export default function RotaBuilder() {
 
           <div className="grid gap-4 md:grid-cols-[1fr_auto] print:hidden">
             <section aria-labelledby="w-title" className="rounded-3xl border border-line bg-surface p-5">
-              <h2 id="w-title" className="font-display text-xl font-extrabold">{!shifts.length ? 'Nothing planned for this week yet' : warnings.length ? `${warnings.length} to look at before you publish` : 'No problems found'}</h2>
+              <h2 id="w-title" className="font-display text-xl font-extrabold">{!shifts.length ? 'Nothing planned for this week yet' : warnings.length ? `${warnings.length} to look at${unpublished ? ' before you publish' : ''}` : 'No problems found'}</h2>
               {!shifts.length && (
                 <div className="mt-3 space-y-3 text-ui">
                   <p className="text-muted">{copyFrom ? 'Most weeks look like the one before. Copy it, then change what is different.' : 'Tap a + to add the first shift, or paste a spreadsheet.'}</p>
