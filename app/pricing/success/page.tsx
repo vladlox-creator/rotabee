@@ -9,7 +9,7 @@ export default async function Success({ searchParams }: PageProps<'/pricing/succ
   const name = typeof business === 'string' ? business : '';
   return (
     <Notice tone="good" title="You're in. Welcome to Rotabee." links={[[name ? `/try?business=${encodeURIComponent(name)}` : '/try', 'Build your first rota']]}>
-      <p>Your plan is active and the receipt is on its way to your email.</p>
+      <p>This was a test: Rotabee is a demo, so nothing was charged and no receipt will come.</p>
       <p>Next, paste last week&apos;s rota into the builder and fix what&apos;s changed.</p>
     </Notice>
   );

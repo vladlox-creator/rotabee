@@ -19,7 +19,7 @@ export default function ContactForm() {
             ? state.inbox
               ? <>Email isn&apos;t connected on this computer, so your message was saved to the <a href="/inbox" className="font-semibold text-ink underline underline-offset-2">inbox</a> instead.</>
               : 'This is a demo, so your message was not emailed and nobody will reply.'
-            : "We've emailed you a copy. Rotabee is a demo, so please don't expect a reply from it."}
+            : "Your message has been emailed to us. Rotabee is a demo, so please don't expect a reply from it."}
         </p>
       </div>
     );
