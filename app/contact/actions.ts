@@ -52,6 +52,6 @@ export async function sendContact(_prev: ContactState, form: FormData): Promise<
     return { ok: true };
   } catch (err) {
     console.error('Contact email failed:', err);
-    return { failed: `We couldn't send that just now. Please try again in a minute, or email ${SITE.email}.`, values };
+    return { failed: `We couldn't send that just now. Please try again in a minute.`, values };
   }
 }
