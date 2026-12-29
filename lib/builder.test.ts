@@ -69,6 +69,7 @@ test('reading times', () => {
   assert.deepEqual(parseRange('4pm-8'), [16, 20]);
   assert.deepEqual(parseRange('0700-1530'), [7, 15.5]);
   assert.equal(parseRange('9pm-5'), null); // overnight
+  for (const text of ['4pm-12am', '4pm-midnight', '16:00-00:00', '16-24']) assert.deepEqual(parseRange(text), [16, 24], text);
   assert.equal(parseRange('7:75-9'), null);
   assert.deepEqual(parseRange('12pm-1pm'), [12, 13]);
   assert.equal(parseRange('22-6'), null); // overnight

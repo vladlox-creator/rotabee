@@ -79,14 +79,14 @@ export default function RotaBuilder() {
 
   const openShift = (d: Draft) => { setDraft(d); setError(''); shiftDialog.current?.showModal(); };
   const addAt = (day: number, who: string) => openShift({ id: null, days: [day], start: '09:00', end: '17:00', staff: who });
-  const edit = (s: BShift) => openShift({ id: s.id, days: [s.day], start: clock(s.start), end: clock(s.end), staff: s.staff ?? '' });
+  const edit = (s: BShift) => openShift({ id: s.id, days: [s.day], start: clock(s.start), end: clock(s.end % 24), staff: s.staff ?? '' });
 
   const saveDraft = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft) return;
     const start = fromTime(draft.start);
-    const end = fromTime(draft.end);
-    if (!draft.start || !draft.end || end <= start) return setError('The shift must end after it starts. Overnight shifts aren\'t supported in this demo.');
+    const end = fromTime(draft.end) || 24; // 00:00 is midnight at the end of the day
+    if (!draft.start || !draft.end || end <= start) return setError('The shift must end after it starts, at midnight at the latest. Overnight shifts aren\'t supported in this demo.');
     if (!draft.days.length) return setError('Pick at least one day.');
     const made: BShift[] = draft.days.map((day) => ({ id: draft.id ?? newId(), day, start, end, staff: draft.staff || null }));
     updateWeek({ shifts: draft.id ? shifts.map((s) => (s.id === draft.id ? made[0] : s)) : [...shifts, ...made] }, draft.id ? 'Shift updated.' : made.length > 1 ? `${made.length} shifts added.` : 'Shift added.');

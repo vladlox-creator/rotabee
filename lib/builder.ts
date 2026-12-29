@@ -131,10 +131,11 @@ const to24 = (h: number, min: string | undefined, ampm: string | undefined) => {
 
 // "07:00-15:00", "0700-1500", "7-15", "7am-3pm", "7.30 to 15". "9-5" and "9am-5" read as 09:00–17:00 and "1-5pm" as 13:00–17:00. Overnight shifts aren't supported.
 export function parseRange(text: string): [number, number] | null {
-  const m = text.trim().match(RANGE);
+  const m = text.trim().replace(/midnight$/i, '12am').match(RANGE);
   if (!m) return null;
   let start = to24(Number(m[1]), m[2], m[3]);
   let end = to24(Number(m[4]), m[5], m[6]);
+  if (end === 0) end = 24; // midnight at the end of the day
   if (end <= start && !m[6] && end <= 12) end += 12;
   if (!m[3] && m[6]?.toLowerCase() === 'pm' && start + 12 < end) start += 12;
   return start < 24 && end <= 24 && end > start ? [start, end] : null;
