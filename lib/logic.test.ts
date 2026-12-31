@@ -33,6 +33,8 @@ test('contact form checks', () => {
   assert.ok(checkContact({ ...ok, email: 'maya@' }).email);
   assert.ok(checkContact({ ...ok, name: ' ' }).name);
   assert.ok(checkContact({ ...ok, message: 'hi' }).message);
+  const long = 'a'.repeat(201);
+  assert.deepEqual(Object.keys(checkContact({ ...ok, name: long, email: `${long}@cafe.com`, business: long })), ['name', 'email', 'business']);
 });
 
 test('rota: moved shifts are tracked and moving back clears them', () => {
