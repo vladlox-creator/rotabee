@@ -28,10 +28,10 @@ export default function ContactForm() {
   return (
     <form action={action} noValidate className="grid gap-5 rounded-3xl border border-line bg-surface p-6 sm:grid-cols-2 sm:p-8">
       <Field id="name" label="Your name" error={e.name}>
-        <input id="name" name="name" autoComplete="name" required defaultValue={v.name} aria-invalid={!!e.name} aria-describedby="name-error" className={input} />
+        <input id="name" name="name" maxLength={200} autoComplete="name" required defaultValue={v.name} aria-invalid={!!e.name} aria-describedby="name-error" className={input} />
       </Field>
       <Field id="email" label="Email" error={e.email}>
-        <input id="email" name="email" type="email" autoComplete="email" required defaultValue={v.email} aria-invalid={!!e.email} aria-describedby="email-error" className={input} />
+        <input id="email" name="email" maxLength={200} type="email" autoComplete="email" required defaultValue={v.email} aria-invalid={!!e.email} aria-describedby="email-error" className={input} />
       </Field>
       <Field id="business" label="Type of business" optional wide>
         <select id="business" name="business" defaultValue={v.business ?? ''} className={input}>
@@ -40,7 +40,7 @@ export default function ContactForm() {
         </select>
       </Field>
       <Field id="message" label="Message" error={e.message} wide>
-        <textarea id="message" name="message" rows={5} required defaultValue={v.message} aria-invalid={!!e.message} aria-describedby="message-error" placeholder="How many staff and sites, and what's hard about your rota today?" className={input} />
+        <textarea id="message" name="message" maxLength={4000} rows={5} required defaultValue={v.message} aria-invalid={!!e.message} aria-describedby="message-error" placeholder="How many staff and sites, and what's hard about your rota today?" className={input} />
       </Field>
       {/* Spam trap: hidden from people and screen readers */}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px]" />
